@@ -1,0 +1,9 @@
+# Snake Adventure V1.2 — online beta
+
+Separate Cloudflare Worker. Do not replace or deploy the restaurant Worker. No restaurant data or Supabase access.
+
+## Deploy
+Cloudflare dashboard > Workers & Pages > Create application > Connect GitHub. Select RestOS-Plus, production branch snake-adventure-online, root directory games/snake-adventure, build command empty (or node --test rules.test.mjs), deploy command npx wrangler deploy. Review plan/quotas before deployment. Start with the generated workers.dev URL. Add a custom domain games.restosplus.com under this new Worker's Domains & Routes only after testing. In the existing restosplus.com zone, create a Single Redirect exact path /RESTOS/templo-de-la-serpiente to https://games.restosplus.com/ preserving query string. Do not modify the restaurant Worker or DNS root.
+
+Local: cd games/snake-adventure; node --test rules.test.mjs; npx wrangler dev.
+Online testing: create a room in one browser; copy invitation to a different browser or private session; join; host starts; alternate turns; test snake, ladder, winning and refreshing same tab. Server uses durable room state, random bearer tokens and server-side dice/turn validation. State polling every 1.4 seconds when visible. Rooms expire after 24 hours without a mutating action. Browser sessionStorage supports reconnection in the same tab. No accounts, matchmaking, host transfer, or production anti-abuse limits yet. Enable rate limiting before public promotion. Keep the game origin isolated from restaurant sessions. No APK or PWA in this release.
