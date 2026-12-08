@@ -61,7 +61,7 @@
 .random-controls input,.portal-options input[type=number]{width:65px;background:#102e25;color:white;border:1px solid #9db18d66;border-radius:8px;padding:8px;font-size:16px}
 .portal-options{border:1px solid #bba2ee66;border-radius:12px;padding:10px;margin:10px 0;background:#211e3c}
 .portal-options input[type=checkbox]{accent-color:#b994ef;width:20px;height:20px}
-.portal-list{font-size:12px;color:#dec6ff;line-height:1.55;margin-top:8px}
+#boardEditor [hidden],#holeLegend[hidden]{display:none!important}.portal-list{font-size:12px;color:#dec6ff;line-height:1.55;margin-top:8px}
 </style>
 </head>
 <body><main class="app">
@@ -232,11 +232,11 @@ function openBoardEditor(mode){
 }
 function updateEditorFeedback(){
  if(!editor)return;let board,error=editor.generationError||'';
- try{board=boardFromRows(editor.rows);if(editor.holeEnabled&&Object.keys(board.holes).length!==editor.holeCount)throw Error('Genera la cantidad de agujeros negros seleccionada.')}catch(e){error=e.message}
+ try{board=boardFromRows(editor.rows);if(editor.holeEnabled&&(!Number.isInteger(editor.holeCount)||editor.holeCount<1||editor.holeCount>MAX_HOLES||Object.keys(board.holes).length!==editor.holeCount))throw Error('Genera la cantidad de agujeros negros seleccionada.')}catch(e){error=e.message}
  if(editor.mode==='online'&&!editor.readOnly){if(!net||state?.phase!=='lobby'||net.me!==0)error='Ya no puedes editar esta sala.';else if((state.boardRevision||0)!==editor.version&&!editor.saving)error='El escenario cambió. Cierra y abre el editor para actualizarlo.';else if(!net.ready)error='Sin conexión. Reconectando…'}
  const feedback=$('editorFeedback');feedback.textContent=error||(editor.readOnly?'Escenario confirmado por el anfitrión.':editor.saving?'Guardando…':'✓ Escenario válido');feedback.classList.toggle('invalid',Boolean(error));
  $('saveBoardEditor').disabled=Boolean(error)||editor.saving||editor.readOnly||(editor.mode==='online'&&requesting);
- if(board){drawBoard($('previewGrid'),$('previewPaths'),board,'preview-path-');for(const cell of $('previewGrid').children){cell.setAttribute('role','button');cell.tabIndex=editor.readOnly?-1:0;cell.setAttribute('aria-label','Casilla '+cell.dataset.cell);const select=()=>{if(editor?.readOnly||!editor?.target)return;const {kind,i,side,input}=editor.target;editor.rows[kind][i][side]=cell.dataset.cell;input.value=cell.dataset.cell;updateEditorFeedback()};cell.onclick=select;cell.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select()}}}}
+ if(board){drawBoard($('previewGrid'),$('previewPaths'),board,'preview-path-');for(const cell of $('previewGrid').children){cell.setAttribute('role','button');cell.tabIndex=editor.readOnly?-1:0;cell.setAttribute('aria-label','Casilla '+cell.dataset.cell);const select=()=>{if(editor?.readOnly||!editor?.target)return;const {kind,i,side,input}=editor.target;editor.rows[kind][i][side]=cell.dataset.cell;input.value=cell.dataset.cell;editor.generationError='';updateEditorFeedback()};cell.onclick=select;cell.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select()}}}}
  // Keep the last valid preview visible while editing a temporarily invalid row.
  $('ladderCount').textContent='('+editor.rows.ladders.length+'/'+MAX_FEATURES+')';$('snakeCount').textContent='('+editor.rows.snakes.length+'/'+MAX_FEATURES+')';
 }
@@ -250,8 +250,8 @@ function renderEditor(){
  for(const [kind,id,add] of [['ladders','ladderRows','addLadder'],['snakes','snakeRows','addSnake']]){
  const root=$(id);root.replaceChildren();$(add).hidden=editor.readOnly;$(add).disabled=editor.rows[kind].length>=MAX_FEATURES;
  editor.rows[kind].forEach((row,i)=>{const div=document.createElement('div');div.className='editor-row';const label=document.createElement('span');label.textContent=String(i+1);div.append(label);
- for(let side=0;side<2;side++){if(side===1){const arrow=document.createElement('span');arrow.textContent=kind==='ladders'?'↑':'↓';div.append(arrow)}const input=document.createElement('input');input.type='number';input.inputMode='numeric';input.min=side===0?'2':'1';input.max=side===0?'99':'100';input.step='1';input.value=row[side];input.disabled=editor.readOnly;input.setAttribute('aria-label',(kind==='ladders'?'Escalera ':'Serpiente ')+(i+1)+(side===0?' desde':' hasta'));input.onfocus=()=>editor.target={kind,i,side,input};input.oninput=()=>{row[side]=input.value;editor.target={kind,i,side,input};updateEditorFeedback()};div.append(input)}
- const remove=document.createElement('button');remove.className='soft danger-action';remove.textContent='×';remove.hidden=editor.readOnly;remove.setAttribute('aria-label','Eliminar elemento '+(i+1));remove.onclick=()=>{editor.rows[kind].splice(i,1);renderEditor()};div.append(remove);root.append(div)})}
+ for(let side=0;side<2;side++){if(side===1){const arrow=document.createElement('span');arrow.textContent=kind==='ladders'?'↑':'↓';div.append(arrow)}const input=document.createElement('input');input.type='number';input.inputMode='numeric';input.min=side===0?'2':'1';input.max=side===0?'99':'100';input.step='1';input.value=row[side];input.disabled=editor.readOnly;input.setAttribute('aria-label',(kind==='ladders'?'Escalera ':'Serpiente ')+(i+1)+(side===0?' desde':' hasta'));input.onfocus=()=>editor.target={kind,i,side,input};input.oninput=()=>{row[side]=input.value;editor.target={kind,i,side,input};editor.generationError='';updateEditorFeedback()};div.append(input)}
+ const remove=document.createElement('button');remove.className='soft danger-action';remove.textContent='×';remove.hidden=editor.readOnly;remove.setAttribute('aria-label','Eliminar elemento '+(i+1));remove.onclick=()=>{editor.rows[kind].splice(i,1);editor.generationError='';renderEditor()};div.append(remove);root.append(div)})}
  updateEditorFeedback()
 }
 function addFeature(kind){if(!editor||editor.readOnly||editor.rows[kind].length>=MAX_FEATURES)return;editor.rows[kind].push(['','']);renderEditor();const input=$(kind==='ladders'?'ladderRows':'snakeRows').lastElementChild?.querySelector('input');input?.focus()}
@@ -268,7 +268,7 @@ function regenerateHoles(){
  catch(e){editor.generationError=e.message;updateEditorFeedback()}
 }
 $('enableHoles').onchange=()=>{if(!editor||editor.readOnly)return;editor.holeEnabled=$('enableHoles').checked;if(!editor.holeEnabled){editor.rows.holes=[];editor.generationError='';renderEditor()}else{ $('holeCountLabel').hidden=false;$('holeCount').disabled=false;$('rerollHoles').hidden=false;regenerateHoles()}};
-$('holeCount').onchange=()=>{if(!editor||editor.readOnly)return;editor.holeCount=Number($('holeCount').value);regenerateHoles()};
+$('holeCount').onchange=()=>{if(!editor||editor.readOnly)return;editor.holeCount=Math.max(1,Math.min(MAX_HOLES,Math.trunc(Number($('holeCount').value)||1)));$('holeCount').value=String(editor.holeCount);regenerateHoles()};
 $('rerollHoles').onclick=regenerateHoles;
 $('randomBoardBtn').onclick=()=>{if(!editor||editor.readOnly)return;editor.generationError='';try{const next=randomScenario(Number($('randomLadders').value),Number($('randomSnakes').value),editor.holeEnabled?editor.holeCount:0);editor.rows=rowsFromBoard(next);renderEditor()}catch(e){editor.generationError=e.message;updateEditorFeedback()}};
 function closeEditor(){if(editor?.saving)return;$('boardEditor').close()}
