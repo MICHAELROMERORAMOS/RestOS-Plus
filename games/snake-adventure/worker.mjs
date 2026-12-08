@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { advance, abandon } from "./rules.mjs";
+import {classicBoard,validateBoard,canEditBoard} from "./board.mjs";
 import { socketToken, snapshot } from "./realtime.mjs";
 const DAY=86400000;
 function json(v,status=200){return Response.json(v,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}})}
@@ -20,7 +21,7 @@ export default {
  }
  if(req.method!=="POST")return fail("Método no permitido",405);
  if(req.headers.get("Origin")!==u.origin)return fail("Origen no permitido",403);
- const action=u.pathname.slice(5);if(!["create","join","state","start","roll","leave"].includes(action))return fail("Ruta no encontrada",404);
+ const action=u.pathname.slice(5);if(!["create","join","state","start","roll","leave","configure"].includes(action))return fail("Ruta no encontrada",404);
  if(!req.headers.get("Content-Type")?.includes("application/json"))return fail("Se requiere JSON",415);
  let body;try{const data=await req.text();if(data.length>4096)return fail("Solicitud demasiado grande",413);body=JSON.parse(data);if(!body||typeof body!=="object"||Array.isArray(body))throw Error()}catch{return fail("Solicitud inválida")}
  const code=action==="create"?randomHex(6):String(body.code||"").toUpperCase();if(!/^[A-F0-9]{12}$/.test(code))return fail("Código de sala inválido");
@@ -63,14 +64,20 @@ export class GameRoom extends DurableObject {
  const result=await this.ctx.storage.transaction(async tx=>{
  let room=await tx.get("room");if(room&&room.expires<=now){await tx.delete("room");room=null}
  if(action==="create"){if(room)return {error:"Código ocupado. Intenta crear otra sala.",status:409};const token=randomHex(32);
- room={code:p.code,version:1,revision:0,phase:"lobby",players:[player(p)],members:[token],rules:{exact:p.exact!==false,six:p.six===true},turn:0,round:1,lastDice:1,history:[],ended:false,lastAction:null,nextRollAt:0,expires:now+DAY};
+ room={code:p.code,version:1,revision:0,phase:"lobby",board:classicBoard(),boardRevision:0,players:[player(p)],members:[token],rules:{exact:p.exact!==false,six:p.six===true},turn:0,round:1,lastDice:1,history:[],ended:false,lastAction:null,nextRollAt:0,expires:now+DAY};
  await tx.put("room",room);return {value:view(room,0,token),expires:room.expires}}
  if(!room)return {error:"Sala no encontrada o caducada",status:404};
  if(action==="join"){if(room.phase!=="lobby"||room.players.length>=6)return {error:"La sala está llena o ya comenzó",status:409};const token=randomHex(32);room.members.push(token);room.players.push(player(p));room.revision++;room.expires=now+DAY;await tx.put("room",room);return {value:view(room,room.players.length-1,token),expires:room.expires}}
  const me=typeof p.token==="string"?room.members.indexOf(p.token):-1;if(me<0)return {error:"Sesión inválida",status:403};
  if(action==="state")return {value:view(room,me)};
  if(action==="leave"){const empty=abandon(room,me,now);if(empty){await tx.delete("room");return {value:{left:true}}}room.expires=now+DAY;await tx.put("room",room);return {value:{left:true},expires:room.expires}}
- if(action==="start"){if(me!==0||room.phase!=="lobby"||room.players.length<2)return {error:"Solo el anfitrión puede iniciar con 2 o más jugadores",status:409};room.phase="playing";room.revision++}
+ if(action==="configure"){
+ if(!canEditBoard(room,me))return {error:"Solo el anfitrión puede configurar el escenario antes de comenzar.",status:403};
+ if(p.boardRevision!==(room.boardRevision||0))return {error:"El escenario cambió. Vuelve a abrir el editor.",status:409};
+ let board;try{board=validateBoard(p.board)}catch(e){return {error:e.message,status:400}}
+ room.board=board;room.boardRevision=(room.boardRevision||0)+1;room.revision++;room.lastAction=null;
+ }
+ else if(action==="start"){if(me!==0||room.phase!=="lobby"||room.players.length<2)return {error:"Solo el anfitrión puede iniciar con 2 o más jugadores",status:409};room.phase="playing";room.revision++}
  else if(action==="roll"){if(room.phase!=="playing"||room.ended||room.players[me].forfeited||room.turn!==me||p.revision!==room.revision||now<room.nextRollAt)return {error:"Espera tu turno o actualiza la partida",status:409};const d=dice();advance(room,d,now)}
  else return {error:"Acción inválida",status:400};
  room.expires=now+DAY;await tx.put("room",room);return {value:view(room,me),expires:room.expires};

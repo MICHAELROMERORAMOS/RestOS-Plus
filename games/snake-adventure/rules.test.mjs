@@ -39,3 +39,11 @@ test("encounter animation is integrated into each local and online step and spec
  assert.ok(local.includes("p.pos=n;placeAll();await playEncounter(i,n)"));assert.ok(online.includes("p.pos=n;placeAll();await playEncounter(i,n)"));
  assert.ok(local.includes("await playEncounter(i,to)"));assert.ok(online.includes("await playEncounter(i,a.to)"));
 });
+
+import {classicBoard,validateBoard,canEditBoard} from "./board.mjs";
+test("classic, empty and custom boards validate",()=>{assert.deepEqual(validateBoard(classicBoard()),classicBoard());assert.deepEqual(validateBoard({ladders:{},snakes:{}}),{ladders:{},snakes:{}});assert.deepEqual(validateBoard({ladders:{5:22},snakes:{40:10}}),{ladders:{5:22},snakes:{40:10}})});
+test("board rejects invalid directions, duplicate starts, invalid squares and chained starts",()=>{for(const b of [{ladders:{5:2},snakes:{}},{ladders:{},snakes:{5:9}},{ladders:{5:20},snakes:{5:2}},{ladders:{1:20},snakes:{}},{ladders:{5:101},snakes:{}},{ladders:{5:20},snakes:{20:2}},{ladders:{5:"20"},snakes:{}},{ladders:{5:5},snakes:{}}])assert.throws(()=>validateBoard(b))});
+test("board rejects inescapable traps",()=>assert.throws(()=>validateBoard({ladders:{},snakes:{2:1,3:1,4:1,5:1,6:1,7:1}}),/trampa/));
+test("only lobby host may edit",()=>{assert.equal(canEditBoard({phase:"lobby"},0),true);assert.equal(canEditBoard({phase:"lobby"},1),false);assert.equal(canEditBoard({phase:"playing"},0),false)});
+test("server uses custom layout including empty board and goal ladder",()=>{let x=make();x.board={ladders:{4:80},snakes:{}};advance(x,3,0);assert.equal(x.players[0].pos,80);let y=make();y.board={ladders:{},snakes:{}};advance(y,3,0);assert.equal(y.players[0].pos,4);let z=make();z.board={ladders:{4:100},snakes:{}};advance(z,3,0);assert.equal(z.ended,true)});
+test("browser and server share exactly the same board validation",()=>{const html=readFileSync(new URL("./public/index.html",import.meta.url),"utf8");const embedded=html.split("// BOARD_RULES_START\n")[1].split("// BOARD_RULES_END")[0];const module=readFileSync(new URL("./board.mjs",import.meta.url),"utf8");assert.equal(module.split("\nexport {")[0],embedded.trimEnd()+"\n")});
