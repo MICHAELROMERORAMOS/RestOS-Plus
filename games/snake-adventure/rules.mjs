@@ -1,9 +1,9 @@
-import {DEFAULT_BOARD} from "./board.mjs";
+import {DEFAULT_BOARD,transportAt} from "./board.mjs";
 export const LADDER=DEFAULT_BOARD.ladders;
 export const SNAKE=DEFAULT_BOARD.snakes;
 export function advance(room,d,now){if(!Number.isInteger(d)||d<1||d>6)throw Error("Dado inválido");const i=room.turn,p=room.players[i],from=p.pos;let landed=from+d;if(landed>100&&room.rules.exact)landed=from;else landed=Math.min(100,landed);
- const board=room.board||DEFAULT_BOARD;const to=landed===from?from:board.ladders[landed]||board.snakes[landed]||landed;p.moves++;p.pos=to;if(to>landed)p.climbs++;if(to<landed)p.falls++;room.lastDice=d;room.revision++;room.lastAction={player:i,dice:d,from,landed,to,revision:room.revision};room.nextRollAt=now+6500;
- room.history.unshift(p.name+" sacó "+d+". Casilla "+from+" → "+to+".");room.history=room.history.slice(0,50);
+ const board=room.board||DEFAULT_BOARD;const {kind,to}=landed===from?{kind:'walk',to:from}:transportAt(board,landed);p.moves++;p.pos=to;if(kind==='ladder')p.climbs++;if(kind==='snake')p.falls++;if(kind==='hole')p.portals=(p.portals||0)+1;room.lastDice=d;room.revision++;room.lastAction={player:i,dice:d,from,landed,to,kind,revision:room.revision};room.nextRollAt=now+6500;
+ room.history.unshift(p.name+" sacó "+d+". Casilla "+from+" → "+to+(kind==="hole"?" (agujero negro)":"")+".");room.history=room.history.slice(0,50);
  if(to===100)room.ended=true;else{if(!(d===6&&room.rules.six))room.turn=nextActive(room,i);room.round++}return room;
 }
 

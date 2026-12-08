@@ -1,13 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
 import { advance, abandon } from "./rules.mjs";
-import {classicBoard,validateBoard,canEditBoard} from "./board.mjs";
+import {randomScenario,validateBoard,canEditBoard} from "./board.mjs";
 import { socketToken, snapshot } from "./realtime.mjs";
 const DAY=86400000;
 function json(v,status=200){return Response.json(v,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}})}
 function fail(error,status=400){return json({error},status)}
 function randomHex(bytes){return Array.from(crypto.getRandomValues(new Uint8Array(bytes)),b=>b.toString(16).padStart(2,"0")).join("").toUpperCase()}
 function dice(){let n;do{n=crypto.getRandomValues(new Uint8Array(1))[0]}while(n>=252);return n%6+1}
-function player(p){return {name:typeof p.name==="string"?p.name.trim().slice(0,18)||"Explorador":"Explorador",avatar:Number.isInteger(p.avatar)&&p.avatar>=0&&p.avatar<12?p.avatar:0,pos:1,moves:0,climbs:0,falls:0}}
+function player(p){return {name:typeof p.name==="string"?p.name.trim().slice(0,18)||"Explorador":"Explorador",avatar:Number.isInteger(p.avatar)&&p.avatar>=0&&p.avatar<12?p.avatar:0,pos:1,moves:0,climbs:0,falls:0,portals:0}}
 function view(room,me,token){return {...snapshot(room,me),...(token?{token}:{})}}
 export default {
  async fetch(req,env){const u=new URL(req.url);if(!u.pathname.startsWith("/api/"))return env.ASSETS.fetch(req);
@@ -64,7 +64,7 @@ export class GameRoom extends DurableObject {
  const result=await this.ctx.storage.transaction(async tx=>{
  let room=await tx.get("room");if(room&&room.expires<=now){await tx.delete("room");room=null}
  if(action==="create"){if(room)return {error:"Código ocupado. Intenta crear otra sala.",status:409};const token=randomHex(32);
- room={code:p.code,version:1,revision:0,phase:"lobby",board:classicBoard(),boardRevision:0,players:[player(p)],members:[token],rules:{exact:p.exact!==false,six:p.six===true},turn:0,round:1,lastDice:1,history:[],ended:false,lastAction:null,nextRollAt:0,expires:now+DAY};
+ room={code:p.code,version:1,revision:0,phase:"lobby",board:randomScenario(),boardRevision:0,players:[player(p)],members:[token],rules:{exact:p.exact!==false,six:p.six===true},turn:0,round:1,lastDice:1,history:[],ended:false,lastAction:null,nextRollAt:0,expires:now+DAY};
  await tx.put("room",room);return {value:view(room,0,token),expires:room.expires}}
  if(!room)return {error:"Sala no encontrada o caducada",status:404};
  if(action==="join"){if(room.phase!=="lobby"||room.players.length>=6)return {error:"La sala está llena o ya comenzó",status:409};const token=randomHex(32);room.members.push(token);room.players.push(player(p));room.revision++;room.expires=now+DAY;await tx.put("room",room);return {value:view(room,room.players.length-1,token),expires:room.expires}}
