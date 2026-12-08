@@ -22,3 +22,20 @@ test("websocket authentication protocol validates exact token format",()=>{const
 test("broadcast snapshot never exposes member tokens and contains recipient index",()=>{const r=room();r.code="ABCDEF123456";r.expires=100;const s=snapshot(r,1);assert.equal(s.me,1);assert.equal(s.state.revision,0);assert.equal(s.state.members,undefined);assert.equal(s.state.expires,undefined);assert.ok(!JSON.stringify(s).includes("token1"));assert.equal(typeof s.serverNow,"number")});
 test("browser script parses; periodic polling removed",()=>{const html=readFileSync(new URL("./public/index.html",import.meta.url),"utf8");const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];new Script(script);assert.ok(script.includes("new WebSocket("));assert.ok(!script.includes("setInterval(poll"));assert.ok(script.includes("queuedRevision"))});
 test("worker syntax parses and uses hibernation API",()=>{const url=new URL("./worker.mjs",import.meta.url);execFileSync(process.execPath,["--check",decodeURIComponent(url.pathname)]);const s=readFileSync(url,"utf8");for(const required of ["acceptWebSocket","serializeAttachment","deserializeAttachment","setWebSocketAutoResponse","getWebSockets"])assert.ok(s.includes(required));assert.ok(!s.includes("server.accept()"))});
+
+test("encounters detect passing through an occupied square, exclude self and forfeits, and select consistent gestures",()=>{
+ const html=readFileSync(new URL("./public/index.html",import.meta.url),"utf8");
+ const begin=html.indexOf("const encounterGestures="),end=html.indexOf("async function playEncounter",begin);assert.ok(begin>=0&&end>begin);
+ const helper=new Script(html.slice(begin,end)+"\nencounterGesture").runInNewContext();
+ const players=[{pos:10},{pos:12},{pos:13,forfeited:true},{pos:12}];
+ assert.equal(helper(players,0,10,1),null);assert.equal(helper(players,0,11,1),null);assert.equal(helper(players,0,13,1),null);
+ const gesture=helper(players,0,12,1);assert.ok(gesture.face&&gesture.text&&gesture.notes.length);assert.equal(helper(players,0,12,1).face,gesture.face);
+ assert.equal([11,12,13,14,15].filter(n=>helper(players,0,n,1)).length,1);
+});
+test("encounter animation is integrated into each local and online step and special transport destination",()=>{
+ const html=readFileSync(new URL("./public/index.html",import.meta.url),"utf8");
+ const local=html.slice(html.indexOf("async function roll()"),html.indexOf("function celebrate()"));
+ const online=html.slice(html.indexOf("async function animateRemote("),html.indexOf("async function applyOnline("));
+ assert.ok(local.includes("p.pos=n;placeAll();await playEncounter(i,n)"));assert.ok(online.includes("p.pos=n;placeAll();await playEncounter(i,n)"));
+ assert.ok(local.includes("await playEncounter(i,to)"));assert.ok(online.includes("await playEncounter(i,a.to)"));
+});
