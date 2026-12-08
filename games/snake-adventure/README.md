@@ -7,3 +7,6 @@ Cloudflare dashboard > Workers & Pages > Create application > Connect GitHub. Se
 
 Local: cd games/snake-adventure; node --test rules.test.mjs; npx wrangler dev.
 Online testing: create a room in one browser; copy invitation to a different browser or private session; join; host starts; alternate turns; test snake, ladder, winning and refreshing same tab. Server uses durable room state, random bearer tokens and server-side dice/turn validation. State polling every 1.4 seconds when visible. Rooms expire after 24 hours without a mutating action. Browser sessionStorage supports reconnection in the same tab. No accounts, matchmaking, host transfer, or production anti-abuse limits yet. Enable rate limiting before public promotion. Keep the game origin isolated from restaurant sessions. No APK or PWA in this release.
+
+## Root-directory troubleshooting
+If a build reports `Failed: root directory not found`, verify that the Worker production branch is `snake-adventure-online` (not `main`) and that its root directory is `games/snake-adventure`. Use a fresh push on that branch to trigger a new production build rather than retrying the original commit.
