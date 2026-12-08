@@ -25,3 +25,6 @@ The lobby host can customize the 100-square board before starting: add, edit or 
 
 ## V1.5.0 — random scenarios, black holes and walking
 New online rooms generate six random ladders and six random snakes; the host can reroll all features, select counts and retain manual ladder/snake editing. Black holes are optional (disabled by default, 1–10 if enabled); they teleport to a pre-generated non-start/non-finish square in either direction and activate only on landing. All features are stored in the shared board, validated by the server, and fixed during play. Existing rooms without holes remain compatible. Local mode uses the same editor. Characters walk with alternating legs and no vertical hop. Portal animation shrinks/fades then reappears. No additional services or polling.
+
+## V1.5.1 — fast rolling coins and louder audio
+Two-sided, side-spinning 3D coin tokens retain player avatars and funny encounter faces; legs are no longer created. Step animation is 190 ms instead of 380 ms; inter-step pauses, dice, special transport and online turn cooldown are shorter (3.6 s instead of 6.5 s). All synthesized effects route through 3.5x master gain (~+10.9 dB before compression), with a dynamics compressor and working mute. Device output and perceived loudness vary. Reduced-motion mode remains supported. No new network requests or services.
