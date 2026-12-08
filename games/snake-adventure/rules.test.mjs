@@ -13,3 +13,12 @@ test("forfeit revokes membership and skips turn",()=>{const r=room();assert.equa
 test("two-player forfeit awards victory to remaining player",()=>{const r=room("playing",2);assert.equal(abandon(r,0,0),false);assert.equal(r.ended,true);assert.equal(r.turn,1);assert.equal(r.endReason,"forfeit");assert.equal(r.members[0],null)});
 test("finished room departure preserves winner",()=>{const r=room("playing",2);r.ended=true;r.turn=0;abandon(r,0,0);assert.equal(r.turn,0);assert.equal(r.ended,true)});
 test("move revision identifies only the corresponding animation",()=>{const r=room();advance(r,2,0);assert.equal(r.lastAction.revision,r.revision);abandon(r,2,1);assert.equal(r.lastAction,null)});
+
+import {socketToken,snapshot} from "./realtime.mjs";
+import {readFileSync} from "node:fs";
+import {Script} from "node:vm";
+import {execFileSync} from "node:child_process";
+test("websocket authentication protocol validates exact token format",()=>{const token="AB".repeat(32);assert.equal(socketToken("snake-v1, "+token),token);for(const v of [null,"snake-v1","snake-v1, invalid","bad, "+token,"snake-v1, "+token+", extra"])assert.equal(socketToken(v),null)});
+test("broadcast snapshot never exposes member tokens and contains recipient index",()=>{const r=room();r.code="ABCDEF123456";r.expires=100;const s=snapshot(r,1);assert.equal(s.me,1);assert.equal(s.state.revision,0);assert.equal(s.state.members,undefined);assert.equal(s.state.expires,undefined);assert.ok(!JSON.stringify(s).includes("token1"));assert.equal(typeof s.serverNow,"number")});
+test("browser script parses; periodic polling removed",()=>{const html=readFileSync(new URL("./public/index.html",import.meta.url),"utf8");const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];new Script(script);assert.ok(script.includes("new WebSocket("));assert.ok(!script.includes("setInterval(poll"));assert.ok(script.includes("queuedRevision"))});
+test("worker syntax parses and uses hibernation API",()=>{const url=new URL("./worker.mjs",import.meta.url);execFileSync(process.execPath,["--check",decodeURIComponent(url.pathname)]);const s=readFileSync(url,"utf8");for(const required of ["acceptWebSocket","serializeAttachment","deserializeAttachment","setWebSocketAutoResponse","getWebSockets"])assert.ok(s.includes(required));assert.ok(!s.includes("server.accept()"))});
