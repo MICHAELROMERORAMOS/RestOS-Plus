@@ -10,3 +10,6 @@ Online testing: create a room in one browser; copy invitation to a different bro
 
 ## Root-directory troubleshooting
 If a build reports `Failed: root directory not found`, verify that the Worker production branch is `snake-adventure-online` (not `main`) and that its root directory is `games/snake-adventure`. Use a fresh push on that branch to trigger a new production build rather than retrying the original commit.
+
+## V1.2.1: invitations and room lifecycle
+Copy the raw 12-character room code or separately copy/share the invitation URL; join accepts either. Android clipboard fallback and selectable room code. Leaving the lobby or game opens a three-option dialog: keep playing, save and return later, or forfeit permanently. Recovery credentials are stored in the same browser (not shared in invitation links), subject to 24-hour room expiration after the last mutating action. Explicit abandonment removes a lobby member (the next member becomes host), or marks an active player forfeited and revokes their room token; turns skip forfeited players and the final remaining player wins. Temporary absence does not advance that player's turn. Test on two separate phones or browser profiles; browsers can block persistent storage.
