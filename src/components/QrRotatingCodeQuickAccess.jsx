@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState, useRef } from 'react'
 import { supabase } from '../lib/supabase.js'
 import './QrRotatingCodeQuickAccess.css'
 
 const remainingSeconds = date => Math.max(0, Math.ceil((new Date(date).getTime() - Date.now()) / 1000))
 
 export default function QrRotatingCodeQuickAccess({ locationId, locationName, onClose }) {
+  const retryAt = useRef(0)
   const [codeInfo, setCodeInfo] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -17,11 +18,13 @@ export default function QrRotatingCodeQuickAccess({ locationId, locationName, on
       p_location_id: locationId,
     })
     if (requestError) {
+      retryAt.current = Date.now() + 15000
       setError(requestError.message || 'No se pudo obtener el código QR.')
     } else {
-      setCodeInfo(data)
+      const expiresAt = Date.now() + (Date.parse(data.expiresAt) - Date.parse(data.serverNow))
+      setCodeInfo({ ...data, expiresAt })
       setError('')
-      setRemaining(data?.enabled ? remainingSeconds(data.expiresAt) : 0)
+      setRemaining(data?.enabled ? remainingSeconds(expiresAt) : 0)
     }
     setLoading(false)
   }, [locationId])
@@ -37,7 +40,7 @@ export default function QrRotatingCodeQuickAccess({ locationId, locationName, on
     const timer = setInterval(() => {
       const next = remainingSeconds(codeInfo.expiresAt)
       setRemaining(next)
-      if (next === 0 && !loading) void refresh()
+      if (next === 0 && !loading && Date.now() >= retryAt.current && document.visibilityState === 'visible') void refresh()
     }, 1000)
     return () => clearInterval(timer)
   }, [codeInfo?.expiresAt, codeInfo?.enabled, loading, refresh])
@@ -53,16 +56,16 @@ export default function QrRotatingCodeQuickAccess({ locationId, locationName, on
         <p className="qr-code-quick-eyebrow">{locationName || 'Sucursal'}</p>
         <h2 id="qr-code-quick-title">Código de atención QR</h2>
         {loading && !codeInfo ? <p>Generando código de la sucursal…</p> : null}
-        {error && <p className="qr-code-quick-error" role="alert">{error}</p>}
+        {error && <p className="qr-code-quick-error" role="alert">{error} <button type="button" className="btn" onClick={refresh} disabled={loading}>Reintentar</button></p>}
         {!loading && codeInfo?.enabled === false && <p className="qr-code-quick-error">La atención QR está desactivada. Actívala en Configuración de sucursal → Menú QR público.</p>}
-        {codeInfo?.enabled && <>
+        {codeInfo?.enabled && remaining > 0 && <>
           <div className="qr-code-quick-number" aria-label={'Código ' + codeInfo.code}>{codeInfo.code}</div>
           <p>El cliente escanea el QR de su mesa y escribe estos seis números.</p>
           <div className="qr-code-quick-countdown"><span>Próximo código en</span><strong>{time}</strong></div>
           <small>El código es común a las mesas de esta sucursal y se renueva cada 20 minutos.</small>
         </>}
         <div className="qr-code-quick-actions">
-          {codeInfo?.enabled && <button className="btn" type="button" onClick={() => navigator.clipboard?.writeText?.(codeInfo.code)}>Copiar código</button>}
+          {codeInfo?.enabled && remaining > 0 && <button className="btn" type="button" onClick={() => navigator.clipboard?.writeText?.(codeInfo.code)}>Copiar código</button>}
           <button className="btn primary" type="button" onClick={onClose}>Cerrar</button>
         </div>
       </div>

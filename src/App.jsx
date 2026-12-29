@@ -27,7 +27,8 @@ import ShiftClosePage from './pages/ShiftClosePage.jsx'
 import TvPage from './pages/TvPage.jsx'
 import SettingsPage from './pages/SettingsPage.jsx'
 import QrOrdersPage from './pages/QrOrdersPage.jsx'
-import PublicQrMenu from './pages/PublicQrMenu.jsx'
+import QrStaffNotice from './components/QrStaffNotice.jsx'
+import './styles/global.css'
 import { isLegacyPlatformPath, isPlatformAdminSurface } from './lib/appSurface.js'
 
 function MainApplication() {
@@ -340,6 +341,9 @@ function MainApplication() {
       onEnterCentral={() => navigate('central')}
       onEnterBranch={enterBranch}
     >
+      {activeScope === 'branch' && !auth.isDesignMode && restaurant.activeLocation?.id &&
+        !['tables', 'qr-orders'].includes(activeView) && accessibleItems.some(item => item.id === 'qr-orders') &&
+        <QrStaffNotice key={restaurant.activeLocation.id} locationId={restaurant.activeLocation.id} onOpen={() => navigate('qr-orders')} />}
       {activePage}
     </AppShell>
   )
@@ -372,7 +376,6 @@ function AuthenticatedApplication() {
 }
 
 export default function App() {
-  if (window.location.pathname.startsWith('/menu/')) return <PublicQrMenu />
   return (
     <AuthProvider>
       <AuthGateway>

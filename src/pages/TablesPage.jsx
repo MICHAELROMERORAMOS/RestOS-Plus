@@ -1,3 +1,4 @@
+import { subscribeQrChanges } from '../lib/qrChanges.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -66,12 +67,10 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
       if (mounted && !error) setQrPendingCounts(data?.pendingByTable || {})
     }
     refreshQrCounts()
-    const timer = window.setInterval(refreshQrCounts, 8000)
-    window.addEventListener('focus', refreshQrCounts)
+    const stop = subscribeQrChanges(supabase, 'qr:staff:' + locationId, refreshQrCounts)
     return () => {
       mounted = false
-      window.clearInterval(timer)
-      window.removeEventListener('focus', refreshQrCounts)
+      stop()
     }
   }, [activeLocation?.id])
 

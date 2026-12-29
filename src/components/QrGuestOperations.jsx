@@ -1,14 +1,17 @@
+import { subscribeQrChanges } from '../lib/qrChanges.js'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import './QrGuestOperations.css'
 
-function formatRequestTime(value) {
+function formatRequestTime(value, timeZone) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Hora no disponible'
-  return date.toLocaleString('es', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  try { return date.toLocaleString('es', { timeZone, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) }
+  catch { return date.toLocaleString('es') }
 }
 
 export default function QrGuestOperations({ locationId, formatMoney }) {
+  const [timezone, setTimezone] = useState(undefined)
   const [requests, setRequests] = useState([])
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
@@ -33,10 +36,11 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
     if (epoch !== requestEpoch.current) return
     if (fetchError) setError(fetchError.message || 'No se pudieron cargar las solicitudes QR.')
     else {
+      setTimezone(data?.timezone)
       setRequests(Array.isArray(data?.requests) ? data.requests : [])
       setError('')
     }
-    if (showLoading) setLoading(false)
+    setLoading(false)
   }, [locationId])
 
   useEffect(() => {
@@ -46,18 +50,18 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
     setError('')
     setConfirmation(null)
     void loadRequests(true)
-    const poll = () => {
-      if (document.visibilityState === 'visible' && !processingRef.current) void loadRequests()
-    }
-    const timer = window.setInterval(poll, 8000)
-    window.addEventListener('focus', poll)
-    return () => {
-      ++requestEpoch.current
-      window.clearInterval(timer)
-      window.removeEventListener('focus', poll)
-    }
+    if (!locationId || !supabase) return
+    const stop = subscribeQrChanges(supabase, 'qr:staff:' + locationId, () => {
+      if (!processingRef.current) void loadRequests()
+    })
+    return () => { ++requestEpoch.current; stop() }
   }, [loadRequests])
 
+  useEffect(() => {
+    if (!notice) return
+    const timeout = setTimeout(() => setNotice(''), 3500)
+    return () => clearTimeout(timeout)
+  }, [notice])
   const pending = useMemo(() =>
     requests
       .filter((req) => req.status === 'pending')
@@ -69,7 +73,7 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
     const term = query.trim().toLocaleLowerCase('es')
     if (!term) return pending
     return pending.filter((req) =>
-      [req.tableName, ...(Array.isArray(req.items) ? req.items.map((item) => item.name) : [])]
+      [req.tableName, req.zoneName, ...(Array.isArray(req.items) ? req.items.map((item) => item.name) : [])]
         .some((text) => String(text || '').toLocaleLowerCase('es').includes(term)),
     )
   }, [pending, query])
@@ -90,21 +94,25 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
     setProcessingId(req.id)
     setError('')
     setNotice('')
-    const { error: actionError } = await supabase.rpc('manage_qr_guest_requests', {
+    ++requestEpoch.current
+    const { data, error: actionError } = await supabase.rpc('manage_qr_guest_requests', {
       p_location_id: locationId,
       p_request_id: req.id,
       p_action: action,
     })
     if (actionError) {
+      await loadRequests()
       setError(actionError.message || 'No se pudo procesar la solicitud.')
     } else {
+      setTimezone(data?.timezone)
+      setRequests(data?.requests || [])
       setNotice(action === 'reviewed'
         ? `Pedido de ${req.tableName} confirmado y enviado a preparación.`
         : `Solicitud de ${req.tableName} rechazada.`)
     }
     processingRef.current = false
+    setLoading(false)
     setProcessingId(null)
-    await loadRequests()
   }
 
   return (
@@ -135,8 +143,8 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
           <article className="qr-request-card" key={req.id}>
             <div className="qr-request-head">
               <div className="qr-request-table">
-                <strong>{req.tableName || 'Mesa'}</strong>
-                <small>{formatRequestTime(req.createdAt)}</small>
+                <strong>{[req.zoneName, req.tableName || 'Mesa'].filter(Boolean).join(' · ')}</strong>
+                <small>{formatRequestTime(req.createdAt, timezone)}</small>
               </div>
               <span className="qr-request-status">Pendiente</span>
             </div>
@@ -169,7 +177,8 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
         ))}
       </div>
 
-      {!loading && pending.length === 0 && (
+      {loading && !pending.length && <p role="status">Buscando solicitudes…</p>}
+      {!error && !loading && pending.length === 0 && (
         <div className="qr-requests-empty">
           <span aria-hidden="true">✓</span>
           <strong>Sin solicitudes pendientes</strong>
@@ -183,7 +192,7 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
         </div>
       )}
       <p className="qr-requests-footnote">
-        La autorización y el PIN se gestionan desde Mesas. Confirma los alérgenos antes de enviar cada solicitud a preparación.
+        El código de 6 dígitos se consulta en «Código QR». Confirma los alérgenos antes de enviar cada solicitud a preparación.
       </p>
 
       {confirmation && (
@@ -212,7 +221,7 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
                 <p id="qr-request-confirm-description">
                   {confirmation.action === 'rejected'
                     ? 'La solicitud será rechazada y desaparecerá de los pedidos pendientes.'
-                    : 'Verifica los productos, las alergias declaradas y cualquier riesgo de contaminación cruzada antes de enviarlos a preparación.'}
+                    : 'Confirma productos y alergias. Al continuar, se añadirá la solicitud a la cuenta de la mesa y se enviará a preparación.'}
                 </p>
               </div>
               <button
@@ -226,7 +235,7 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
             <div className="qr-request-confirm-details">
               <div className="qr-request-confirm-table">
                 <strong>{confirmation.req.tableName || 'Mesa'}</strong>
-                <small>{formatRequestTime(confirmation.req.createdAt)}</small>
+                <small>{formatRequestTime(confirmation.req.createdAt, timezone)}</small>
               </div>
               <div className="qr-request-confirm-list">
                 {(Array.isArray(confirmation.req.items) ? confirmation.req.items : []).map((item, i) => (

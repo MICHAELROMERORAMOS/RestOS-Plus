@@ -1,7 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { guestSupabase as supabase, getGuestOAuthProviders } from '../lib/guestSupabase.js'
-import './PublicQrMenu.css'
+import { attemptFor, canRequest, cartSummary, createVisitId, readEntry, saveEntry } from '../lib/qrVisit.js'
 import QrAttentionClient from '../components/QrAttentionClient.jsx'
+import { Quantity, Receipt, CartDialog } from '../components/QrOrderDetails.jsx'
+import useQrVisit from './useQrVisit.js'
+import './PublicQrMenu.css'
 
 const safeMoney = (value, currency) => {
   try {
@@ -10,56 +13,48 @@ const safeMoney = (value, currency) => {
   } catch { return String(value ?? '') }
 }
 
-const requestStatusLabel = (status) => ({
-  pending: 'Pendiente de confirmación',
-  reviewed: 'Confirmado · enviado a preparación',
-  rejected: 'Solicitud rechazada',
-  sent: 'Enviado a preparación',
-  new: 'Recibido en cocina',
-  preparing: 'En preparación',
-  ready: 'Listo para entregar',
-  served: 'Entregado',
-  delivered: 'Entregado',
-  cancelled: 'Cancelado',
-})[status] || 'Actualizando estado'
-
 export default function PublicQrMenu() {
-  const locationId = window.location.pathname.match(/^\/menu\/([0-9a-f-]{36})\/?$/i)?.[1]
-  const tableToken = new URLSearchParams(window.location.search).get('t')
-  const visitKey = locationId && tableToken ? `restosplus:qr-visit:${locationId}:${tableToken}` : null
-
-  const [showMenuAfterAttention, setShowMenuAfterAttention] = useState(false)
-  const [attentionEnabled, setAttentionEnabled] = useState(false)
-  const [tableQrOrdersAllowed, setTableQrOrdersAllowed] = useState(true)
   const [customerUser, setCustomerUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState('')
   const [providerAvailability, setProviderAvailability] = useState(null)
-  const [menu, setMenu] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [table, setTable] = useState(null)
-  const [tableError, setTableError] = useState('')
+  const visit = useQrVisit(customerUser?.id, !authLoading)
+  const { info, access, snapshot, tracking, scope, refresh, updateWhenNeeded, setNotice } = visit
+  const draftKey = scope && 'restosplus:qr-cart:' + scope
+  const [draft] = useState(() => readEntry(draftKey, 'sessionStorage'))
+  const [screen, setScreen] = useState(draft?.cart && Object.keys(draft.cart).length ? 'order' : 'home')
   const [category, setCategory] = useState('all')
   const [search, setSearch] = useState('')
-  const [allergySelection, setAllergySelection] = useState([])
+  const [allergySelection, setAllergySelection] = useState(draft?.allergies || [])
   const [allergyExpanded, setAllergyExpanded] = useState(false)
-  const [cart, setCart] = useState({})
-  const [attentionToken, setAttentionToken] = useState('')
-  const [tableOpened, setTableOpened] = useState(false)
-  const [opening, setOpening] = useState(false)
+  const [cart, setCart] = useState(draft?.cart || {})
+  const [showCart, setShowCart] = useState(Boolean(draft?.attempt))
   const [sending, setSending] = useState(false)
-  const [viewToken, setViewToken] = useState('')
-  const [orderSnapshot, setOrderSnapshot] = useState(null)
-  const [orderNotice, setOrderNotice] = useState('')
   const [orderError, setOrderError] = useState('')
+  const attempt = useRef(draft?.attempt)
+  const draftAccess = useRef(draft?.access)
+  const sendingRef = useRef(false)
+  const menu = info?.catalog
+  const table = info?.table
+  const permitted = canRequest(info, access) && !snapshot?.orderClosed
+  const ordering = permitted && screen === 'order'
+  const inStatus = tracking && screen === 'status'
+  const service = table && info?.actions?.enabled
+  const inMenu = Boolean(menu && (!service || (access && ['order', 'menu'].includes(screen))))
+  const authMode = info?.authMode || 'required'
+  const price = value => safeMoney(value, info?.restaurant?.currency)
+  const title = table && [table.zoneName, table.tableName].filter(Boolean).join(' · ')
+  const brand = info?.restaurant || {}
+  useEffect(() => {
+    if (brand.name) document.title = [brand.name, title || 'Carta digital'].join(' · ')
+  }, [brand.name, title])
+  const color = /^#[0-9a-f]{6}$/i.test(brand.color) ? brand.color : '#174c36'
 
   useEffect(() => {
     document.documentElement.classList.add('qr-public-scroll')
     return () => document.documentElement.classList.remove('qr-public-scroll')
   }, [])
-
   useEffect(() => {
     let active = true
     if (!supabase) { setAuthLoading(false); return undefined }
@@ -73,21 +68,20 @@ export default function PublicQrMenu() {
   }, [])
 
   useEffect(() => {
-    let active = true
-    getGuestOAuthProviders().then(p => { if (active) setProviderAvailability(p) })
-      .catch(() => { if (active) setProviderAvailability(null) })
-    return () => { active = false }
-  }, [])
-
-  const authMode = menu?.authMode || 'required'
+    if (!showCart || authMode === 'disabled' || customerUser || providerAvailability) return
+    let mounted = true
+    getGuestOAuthProviders().then(data => { if (mounted) setProviderAvailability(data) })
+      .catch(() => { if (mounted) setAuthError('No pudimos comprobar las opciones de acceso.') })
+    return () => { mounted = false }
+  }, [showCart, authMode, customerUser, providerAvailability])
   const mustSignIn = authMode === 'required'
-  const canOpenTable = !authLoading && (!mustSignIn || Boolean(customerUser))
+  const canOpenTable = !authLoading && (!mustSignIn || Boolean(customerUser && !customerUser.is_anonymous))
   async function signInCustomer(provider) {
     if (authBusy || !supabase) return
     setAuthBusy(true)
     setAuthError('')
     try {
-      const providers = await getGuestOAuthProviders()
+      const providers = providerAvailability || await getGuestOAuthProviders()
       setProviderAvailability(providers)
       if (!providers[provider]) {
         setAuthError('El acceso con ' + (provider === 'google' ? 'Google' : 'Apple') + ' aún no está configurado. Solicita ayuda al personal.')
@@ -101,104 +95,40 @@ export default function PublicQrMenu() {
     } finally { setAuthBusy(false) }
   }
 
-  const loadCatalog = useCallback(async () => {
-    if (!locationId || !supabase) return
-    const { data, error: fetchError } = await supabase.rpc('get_public_qr_menu', { p_location_id: locationId })
-    if (fetchError || !data) return
-    setMenu(data)
-    setCart(previous => Object.fromEntries(Object.entries(previous).filter(([id]) =>
-      (data.products || []).some(product => product.id === id)
-    )))
-  }, [locationId])
 
   useEffect(() => {
-    let mounted = true
-    async function initialize() {
-      if (!locationId || !supabase) {
-        setError('Este menú no está disponible.')
-        setLoading(false)
-        return
-      }
-      const [catalog, tableResult, attentionResult, permissionResult] = await Promise.all([
-        supabase.rpc('get_public_qr_menu', { p_location_id: locationId }),
-        tableToken && /^[0-9a-f-]{36}$/i.test(tableToken)
-          ? supabase.rpc('resolve_public_qr_table', { p_location_id: locationId, p_token: tableToken })
-          : Promise.resolve(null),
-        tableToken && /^[0-9a-f-]{36}$/i.test(tableToken)
-          ? supabase.rpc('get_qr_attention_public_settings', { p_location_id: locationId, p_qr_token: tableToken })
-          : Promise.resolve(null),
-        tableToken && /^[0-9a-f-]{36}$/i.test(tableToken)
-          ? supabase.rpc('get_public_qr_table_order_permission', { p_location_id: locationId, p_qr_token: tableToken })
-          : Promise.resolve(null),
-      ])
-      if (!mounted) return
-      setMenu(catalog.data || null)
-      setTable(tableResult?.data || null)
-      setAttentionEnabled(attentionResult?.data?.enabled === true)
-      setTableQrOrdersAllowed(permissionResult?.data?.enabled !== false)
-      setTableError(tableToken && !tableResult?.data
-        ? 'El QR de esta mesa no es válido. Pide al personal el código actualizado.' : '')
-      setError(attentionResult?.data?.enabled === true ? '' : catalog.error ? 'No se pudo cargar el menú.' : !catalog.data ? 'Menú no publicado.' : '')
-      setLoading(false)
+    if (!info) return
+    if (!access || (draftAccess.current && draftAccess.current !== access.token)) {
+      setCart({})
+      setAllergySelection([])
+      attempt.current = null
+      saveEntry(draftKey, null, 'sessionStorage')
     }
-    initialize()
-    return () => { mounted = false }
-  }, [locationId, tableToken])
-
+    draftAccess.current = access?.token
+    if (!permitted) {
+      setShowCart(false)
+      if (screen === 'order') setScreen(access && menu ? 'menu' : 'home')
+    }
+  }, [access?.token, permitted, Boolean(info)])
   useEffect(() => {
-    if (!visitKey) return
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(visitKey) || 'null')
-      if (saved?.token && saved.expiresAt > Date.now() && /^[0-9a-f-]{36}$/i.test(saved.token)) {
-        setViewToken(saved.token)
-      } else {
-        window.localStorage.removeItem(visitKey)
-      }
-    } catch { /* The menu remains usable when storage is restricted. */ }
-  }, [visitKey])
-
-  const refreshOrderStatus = useCallback(async (token) => {
-    if (!token || !locationId || !tableToken) return
-    const { data, error: requestError } = await supabase.rpc('get_qr_guest_order_status', {
-      p_location_id: locationId, p_qr_token: tableToken, p_view_token: token,
-    })
-    if (requestError) {
-      setOrderError('No se pudo actualizar el estado de tu pedido. Intenta nuevamente.')
+    if (!access || !draftKey) return
+    if (!Object.keys(cart).length && !allergySelection.length) {
+      saveEntry(draftKey, null, 'sessionStorage')
       return
     }
-    if (!data?.authorized) {
-      setViewToken('')
-      setOrderSnapshot(null)
-      setTableOpened(false)
-      try { if (visitKey) window.localStorage.removeItem(visitKey) } catch {}
-      return
-    }
-    setOrderSnapshot(data)
-    setTableOpened(Boolean(data.canOrder))
-  }, [locationId, tableToken, visitKey])
-
+    saveEntry(draftKey, { cart, allergies: allergySelection, attempt: attempt.current, access: access.token, expiresAt: access.expiresAt }, 'sessionStorage')
+  }, [draftKey, cart, allergySelection, access])
   useEffect(() => {
-    if (!viewToken) return undefined
-    void refreshOrderStatus(viewToken)
-    const poll = () => {
-      if (document.visibilityState === 'visible') void refreshOrderStatus(viewToken)
-    }
-    const timer = window.setInterval(poll, 8000)
-    const onFocus = () => { poll(); void loadCatalog() }
-    window.addEventListener('focus', onFocus)
-    return () => {
-      window.clearInterval(timer)
-      window.removeEventListener('focus', onFocus)
-    }
-  }, [viewToken, refreshOrderStatus, loadCatalog])
-
+    if (!Object.keys(cart).length) setShowCart(false)
+  }, [cart])
   useEffect(() => {
-    if (!menu) return undefined
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void loadCatalog()
-    }, 30000)
-    return () => window.clearInterval(timer)
-  }, [menu?.location?.name, loadCatalog])
+    if (!inMenu && !(screen === 'home' && access)) return
+    // A compact version check while browsing. No timer for an idle/closed receipt.
+    const interval = setInterval(updateWhenNeeded, inMenu ? 60000 : 90000)
+    const next = Date.parse(info?.nextAvailability) - Date.now()
+    const timer = next > 0 && next < 60000 ? setTimeout(updateWhenNeeded, next + 500) : null
+    return () => { clearInterval(interval); clearTimeout(timer) }
+  }, [inMenu, screen, access?.token, info?.nextAvailability, updateWhenNeeded])
 
   const selectedIds = useMemo(() => new Set(allergySelection.map(a => a.allergenId)), [allergySelection])
   const allergyConflict = useCallback(product => (product.allergens || []).some(a => selectedIds.has(a.allergenId)), [selectedIds])
@@ -207,20 +137,12 @@ export default function PublicQrMenu() {
     (product.name + ' ' + (product.description || '')).toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
     !allergyConflict(product)
   )), [menu, category, search, allergyConflict])
-  const cartItems = (menu?.products || []).filter(p => cart[p.id] > 0 && !allergyConflict(p))
-    .map(p => ({ ...p, quantity: cart[p.id] }))
-  const cartTotal = cartItems.reduce((sum, p) => sum + p.price * p.quantity, 0)
-  const price = value => safeMoney(value, menu?.restaurant?.currency)
-
+  const summary = cartSummary(menu, cart, selectedIds)
+  const declared = (menu?.allergenCatalog || []).filter(a => selectedIds.has(a.id)).map(a => a.nameEs)
   function setDeclaredAllergies(value) {
     setAllergySelection(value)
-    const ids = new Set(value.map(a => a.allergenId))
-    setCart(previous => Object.fromEntries(Object.entries(previous).filter(([id]) => {
-      const product = (menu?.products || []).find(p => p.id === id)
-      return product && !(product.allergens || []).some(a => ids.has(a.allergenId))
-    })))
-    setOrderNotice('')
     setOrderError('')
+    setNotice('')
   }
 
   function toggleAllergen(allergenId) {
@@ -241,148 +163,98 @@ export default function PublicQrMenu() {
       }
     }))
   }
-
   function adjust(productId, step) {
-    setCart(previous => ({ ...previous, [productId]: Math.min(20, Math.max(0, (previous[productId] || 0) + step)) }))
-    setOrderNotice('')
+    if (!ordering || sendingRef.current) return
+    setCart(previous => {
+      const updated = { ...previous }
+      const qty = Math.min(20, (previous[productId] || 0) + step)
+      if (qty > 0) updated[productId] = qty
+      else delete updated[productId]
+      return updated
+    })
     setOrderError('')
   }
 
-  const onAttentionAuthorized = useCallback(token => {
-    setAttentionToken(current => current === token ? current : token)
-  }, [])
+  function open(next) {
+    setScreen(next)
+    setOrderError('')
+    setNotice('')
+    if (next === 'status') visit.checkStatus()
+    else updateWhenNeeded()
+    window.scrollTo({ top: 0 })
+  }
 
-  async function openMyTable(selectedToken = attentionToken) {
-    if (!tableQrOrdersAllowed || !menu || menu.customerOrderingEnabled === false) {
-      setOrderError('Los pedidos desde el celular no están habilitados para esta mesa.')
-      return
-    }
-    if (!attentionEnabled || !selectedToken) {
-      setOrderError('Introduce primero el código general de 6 dígitos del restaurante.')
-      return
-    }
-    setShowMenuAfterAttention(true)
-    if (!canOpenTable) {
-      setOrderError('Para realizar pedidos, inicia sesión con Google o Apple según la configuración de esta sucursal.')
-      return
-    }
-    if (!table || !tableToken || opening) return
-    setOpening(true)
+  async function send() {
+    if (sendingRef.current || !ordering || !summary.valid || !canOpenTable || !visit.online) return
+    sendingRef.current = true
+    setSending(true)
     setOrderError('')
     try {
-      const { data, error: openError } = await supabase.rpc('open_qr_guest_order_with_attention', {
-        p_location_id: locationId, p_qr_token: tableToken, p_attention_token: selectedToken,
+      const items = summary.items.map(item => ({
+        productId: item.id, quantity: item.quantity, unitPrice: item.price, declaredAllergies: allergySelection,
+      }))
+      const view = visit.receipt?.token || attempt.current?.view || createVisitId()
+      const current = attemptFor(attempt.current, items, view)
+      attempt.current = current
+      saveEntry(draftKey, { cart, allergies: allergySelection, attempt: current, access: access.token, expiresAt: access.expiresAt }, 'sessionStorage')
+      const { data, error } = await supabase.rpc('place_qr_request', {
+        ...visit.tableArgs, p_attention_token: access.token, p_view_token: view,
+        p_items: items, p_client_request_id: current.id,
       })
-      if (openError || !data?.ok || !data.viewToken) {
-        throw new Error(openError?.message || data?.message || 'No fue posible abrir la mesa.')
+      if (error || !data?.ok) {
+        setOrderError(error?.code && ['P0001','42501'].includes(error.code) ? error.message :
+          'No se pudo confirmar el envío. Reintenta con el mismo carrito para comprobarlo sin duplicar la solicitud.')
+        void refresh()
+        return
       }
-      setViewToken(data.viewToken)
-      setTableOpened(true)
-      setOrderNotice('Mesa habilitada para realizar solicitudes de productos. El personal confirmará cada pedido.')
-      try {
-        if (visitKey) window.localStorage.setItem(visitKey, JSON.stringify({
-          token: data.viewToken, expiresAt: Date.now() + 48 * 60 * 60 * 1000,
-        }))
-      } catch { /* The active page can still track this order. */ }
-      void refreshOrderStatus(data.viewToken)
-    } catch (exception) {
-      setOrderError(exception.message || 'No se pudo abrir la mesa.')
-    } finally {
-      setOpening(false)
-    }
-  }
-
-  async function submitGuestRequest() {
-    if (!tableQrOrdersAllowed || menu?.customerOrderingEnabled === false) { setOrderError('Los pedidos QR están desactivados para esta sucursal o mesa.');return }
-    if (!canOpenTable) { setOrderError('Debes iniciar sesión para realizar pedidos.');return }
-    if (!table || !tableToken || !tableOpened || !cartItems.length || !viewToken || sending) return
-    if (!attentionToken) { setOrderError('Tu autorización QR expiró. Vuelve a introducir el código general de 6 dígitos.');return }
-    setSending(true)
-    setOrderNotice('')
-    setOrderError('')
-    const { data, error: submitError } = await supabase.rpc('submit_qr_guest_order_with_attention', {
-      p_location_id: locationId, p_qr_token: tableToken, p_attention_token: attentionToken,
-      p_view_token: viewToken,
-      p_items: cartItems.map(item => ({
-        productId: item.id,
-        quantity: item.quantity,
-        declaredAllergies: allergySelection,
-      })),
-    })
-    if (submitError || !data?.ok) {
-      setOrderError(submitError?.message || data?.message || 'No fue posible enviar la solicitud.')
-      if (/cerrada|no admite|sesión/i.test(submitError?.message || '')) {
-        setTableOpened(false)
-        void refreshOrderStatus(viewToken)
-      }
-    } else {
+      visit.remember({ token: view, expiresAt: Date.parse(data.expiresAt) || Date.now() + 48 * 3600000 })
+      if (visit.receipt?.token === view) void visit.refreshStatus()
+      attempt.current = null
       setCart({})
-      setOrderNotice('Solicitud enviada. Puedes revisar su progreso en «Estado de tu pedido».')
-      void refreshOrderStatus(viewToken)
-    }
-    setSending(false)
+      setShowCart(false)
+      setSearch('')
+      setCategory('all')
+      setScreen(tracking ? 'status' : 'home')
+      setNotice('Solicitud recibida. El personal revisará tu pedido.')
+      window.scrollTo({ top: 0 })
+    } catch {
+      setOrderError('No pudimos verificar el envío. Conservamos tu carrito para que puedas reintentar.')
+    } finally { sendingRef.current = false; setSending(false) }
   }
 
-  if (loading) return <main className="qr-menu qr-state">Cargando menú…</main>
-  if (error && !orderSnapshot) return <main className="qr-menu qr-state"><div><h1>RestOS+</h1><p>{error}</p></div></main>
+  if (!info) return <main className="qr-menu qr-state"><div><h1>RestOS+</h1>
+    <p role="status">{visit.error || 'Cargando la carta…'}</p>
+    {visit.error && <button className="qr-refresh" onClick={refresh}>Reintentar</button>}
+  </div></main>
 
-  return <main className="qr-menu">
+  return <main className={'qr-menu' + (ordering && summary.count ? ' with-cart' : '')} style={{ '--qr-brand': color }}>
     <header className="qr-hero">
-      {(menu?.restaurant?.logoUrl || table?.restaurantLogoUrl) && <img className="qr-logo" src={menu?.restaurant?.logoUrl || table?.restaurantLogoUrl} alt="" />}
-      <p className="qr-eyebrow">BIENVENIDO A</p>
-      <h1>{menu?.restaurant?.name || table?.restaurantName || 'RestOS+'}</h1>
-      <p>{menu?.location?.name || table?.locationName || ''} · {attentionEnabled && !showMenuAfterAttention ? 'Atención al cliente' : 'Menú digital'}</p>
-      {table && <p className="qr-table-title">🍽️ {table.zoneName} · {table.tableName}</p>}
+      {brand.logoUrl && <img className="qr-logo" src={brand.logoUrl} alt="" />}
+      <div><p className="qr-eyebrow">{info.location?.name}</p><h1>{brand.name || 'RestOS+'}</h1>
+        {title && <p className="qr-table-title">{title}</p>}</div>
     </header>
     <div className="qr-content">
-      {tableError && <div role="alert" className="qr-table-warning">{tableError}</div>}
-      {table && tableToken && attentionEnabled && (
-        <QrAttentionClient locationId={locationId} qrToken={tableToken} table={table}
-          orderSnapshot={orderSnapshot}
-          canOrderProducts={Boolean(menu) && menu.customerOrderingEnabled !== false && tableQrOrdersAllowed}
-          menuAvailable={Boolean(menu)}
-          onAuthorized={onAttentionAuthorized}
-          onRequestOrder={token => { setAttentionToken(token); void openMyTable(token) }}
-          onShowMenu={() => setShowMenuAfterAttention(true)} />
-      )}
-      {(!attentionEnabled || showMenuAfterAttention) && <>
-      {table && <div className="qr-table-info">Mesa: <b>{table.tableName}</b>. {tableOpened ? 'Tu cuenta está abierta.' : orderSnapshot?.orderClosed ? 'La cuenta de esta visita está cerrada.' : 'Introduce el PIN de la mesa para abrir tu cuenta.'}</div>}
-      {viewToken && orderSnapshot?.authorized && (
-        <section className="qr-order-tracking" id="estado-pedido" aria-live="polite">
-          <div className="qr-order-tracking-head">
-            <div><span className="qr-section-eyebrow">SEGUIMIENTO</span><h2>Estado de tu pedido</h2></div>
-            <button type="button" className="qr-refresh" onClick={() => refreshOrderStatus(viewToken)}>↻ Actualizar</button>
-          </div>
-          {orderSnapshot.orderClosed && <div className="qr-tracking-closed">Esta visita finalizó. Puedes consultar lo que pediste durante un máximo de 48 horas, pero ya no enviar nuevos pedidos.</div>}
-          {orderSnapshot.orderClosed && <button type="button" className="qr-new-visit" onClick={() => {
-            try { if (visitKey) window.localStorage.removeItem(visitKey) } catch {}
-            setOrderSnapshot(null)
-            setViewToken('')
-            setTableOpened(false)
-            setOrderError('')
-          }}>Iniciar una nueva visita en esta mesa</button>}
-          {!orderSnapshot.requests?.length && <p className="qr-tracking-empty">Todavía no has enviado solicitudes.</p>}
-          {(orderSnapshot.requests || []).map(request => (
-            <article className="qr-tracking-request" key={request.id}>
-              <div className="qr-tracking-request-head">
-                <b>{requestStatusLabel(request.status)}</b>
-                <small>{new Date(request.createdAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}</small>
-              </div>
-              {(request.items || []).map((item, index) => (
-                <div className="qr-tracking-item" key={`${request.id}-${index}`}>
-                  <span>{item.quantity} × {item.name}</span>
-                  <small className={item.status === 'served' ? 'is-served' : ''}>{requestStatusLabel(item.status)}</small>
-                </div>
-              ))}
-              <div className="qr-tracking-total"><span>Total de esta solicitud</span><b>{price(request.total)}</b></div>
-            </article>
-          ))}
-          <small className="qr-tracking-privacy">Solo muestra las solicitudes asociadas a esta visita. No incluye pedidos de otros clientes de la mesa.</small>
-        </section>
-      )}
-      {menu && <div id="qr-digital-menu">
-        <div className="qr-heading"><div><small>DESCUBRE NUESTROS SABORES</small><h2>Nuestra carta</h2></div><button type="button" className="qr-refresh" onClick={loadCatalog}>↻ Actualizar existencias</button></div>
-        <label className="qr-search"><span aria-hidden="true">⌕</span><input placeholder="Buscar platos o bebidas" aria-label="Buscar productos" value={search} onChange={e => setSearch(e.target.value)} /></label>
+      {!visit.online && <p className="qr-table-warning" role="alert">Sin conexión. Conservamos tu carrito en este dispositivo.</p>}
+      {visit.error && <div className="qr-table-warning" role="alert">{visit.error} <button type="button" className="qr-refresh" onClick={refresh}>Reintentar</button></div>}
+      {visit.notice && <p role="status" className="qr-guest-success">{visit.notice}</p>}
+      {service && !inStatus && !inMenu && <QrAttentionClient info={info} tableArgs={visit.tableArgs}
+        access={access} enableOrders={permitted} onAccess={visit.authorize} onActions={visit.onActions}
+        onOpen={open} onRefresh={refresh} hasReceipt={Boolean(visit.receipt)} />}
+      {service && (inStatus || inMenu) && <nav className="qr-page-nav" aria-label="Navegación de mesa">
+        <button type="button" className="qr-refresh" onClick={() => open('home')}>‹ Mi mesa</button>
+        {inMenu && tracking && visit.receipt && <button type="button" className="qr-refresh" onClick={() => open('status')}>Mis pedidos</button>}
+        {permitted && !ordering && <button type="button" className="qr-refresh qr-again" onClick={() => open('order')}>
+          {visit.receipt ? 'Pedir algo más' : 'Realizar pedido'}
+        </button>}
+      </nav>}
+      {inStatus && visit.receipt && !snapshot && !visit.statusError && <p className="qr-table-info" role="status">Actualizando tus pedidos…</p>}
+      {inStatus && (snapshot || !visit.receipt || visit.statusError) && <Receipt snapshot={snapshot} price={price} timezone={brand.timezone}
+        onRefresh={visit.refreshStatus} error={visit.statusError} />}
+      {inMenu && <div id="qr-digital-menu">
+        <div className="qr-heading"><div><small>{ordering ? 'ELIGE TUS PRODUCTOS' : 'MENÚ DIGITAL'}</small><h2>Nuestra carta</h2></div>
+          <button type="button" className="qr-refresh" onClick={refresh}>Actualizar existencias</button></div>
+        {service && (!info.tableEnabled || !info.customerOrderingEnabled) && <p className="qr-table-info">Los pedidos por QR están desactivados. Puedes consultar la carta y solicitar atención.</p>}
+        <label className="qr-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="Buscar platos o bebidas" placeholder="Buscar platos o bebidas" value={search} onChange={event => setSearch(event.target.value)} /></label>
         <section className="qr-allergy-filter">
           <button type="button" className="qr-allergy-toggle" aria-expanded={allergyExpanded} onClick={() => setAllergyExpanded(v => !v)}>
             <span>⚠ Alérgenos {allergySelection.length ? `· ${allergySelection.length} seleccionados` : '· Filtrar menú'}</span>
@@ -416,9 +288,9 @@ export default function PublicQrMenu() {
           <button className={category === 'all' ? 'selected' : ''} onClick={() => setCategory('all')}>Todos</button>
           {(menu.categories || []).map(item => <button key={item.id} className={category === item.id ? 'selected' : ''} onClick={() => setCategory(item.id)}>{item.name}</button>)}
         </div>
-        <div className="qr-results">{products.length} {products.length === 1 ? 'producto disponible' : 'productos disponibles'}</div>
+        <div className="qr-results">{products.length} {products.length === 1 ? 'producto' : 'productos'}</div>
         <div className="qr-products">
-          {products.map(product => <article className="qr-product" key={product.id}>
+          {products.map(product => <article className={'qr-product' + (product.available === false ? ' is-unavailable' : '')} key={product.id}>
             {product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <div className="qr-no-photo" aria-hidden="true">✦</div>}
             <div className="qr-product-info">
               <h3>{product.name}</h3>
@@ -431,26 +303,24 @@ export default function PublicQrMenu() {
                   : <small>Alérgenos no declarados en la ficha</small>}
               </div>
               <strong>{price(product.price)}</strong>
-              {table && tableOpened && tableQrOrdersAllowed && <div className="qr-cart-controls">
-                <button type="button" aria-label={'Quitar ' + product.name} onClick={() => adjust(product.id, -1)}>−</button>
-                <span>{cart[product.id] || 0}</span>
-                <button type="button" aria-label={'Agregar ' + product.name} onClick={() => adjust(product.id, 1)}>+</button>
-              </div>}
+              {product.available === false ? <span className="qr-sold-out">Agotado</span> : ordering &&
+                <Quantity product={product} quantity={cart[product.id] || 0} adjust={adjust} />}
             </div>
           </article>)}
         </div>
         {!products.length && <div className="qr-empty">No encontramos productos disponibles con estos filtros.</div>}
       </div>}
-      {table && (!tableQrOrdersAllowed || menu?.customerOrderingEnabled === false) && <p className="qr-table-warning">🔒 Los pedidos de productos por QR están desactivados para esta sucursal o mesa. Puedes consultar la carta y solicitar atención al personal.</p>}
-      {table && menu && tableQrOrdersAllowed && menu.customerOrderingEnabled !== false && attentionEnabled && <section className="qr-guest-checkout">
-        <h2>{tableOpened ? 'Tu selección' : 'Acceso a tu mesa'}</h2>
-        {tableOpened && <>
-          {!cartItems.length && <p>Agrega productos del menú para preparar tu solicitud.</p>}
-          {cartItems.map(item => <div className="qr-guest-line" key={item.id}><span>{item.quantity} × {item.name}</span><b>{price(item.price * item.quantity)}</b></div>)}
-          <div className="qr-guest-total"><strong>Total estimado</strong><strong>{price(cartTotal)}</strong></div>
-          {allergySelection.length > 0 && <p className="qr-guest-allergy-notice">⚠ Se comunicarán al personal las alergias seleccionadas. Comprueba los ingredientes antes de consumir.</p>}
-        </>}
-        {!orderSnapshot?.orderClosed && <>
+      {ordering && summary.count > 0 && <button type="button" className="qr-cart-bar" onClick={() => {
+        setShowCart(true)
+        setOrderError('')
+        updateWhenNeeded()
+      }}>
+        <span><b>{summary.count}</b> Ver carrito</span><strong>{summary.valid ? price(summary.total) : 'Revisar'}</strong>
+      </button>}
+      {ordering && showCart && summary.count > 0 && <CartDialog title={title} summary={summary} price={price}
+        adjust={adjust} allergies={declared} close={() => setShowCart(false)} send={send} sending={sending}
+        disabled={!canOpenTable || !visit.online || authBusy}
+        error={!visit.online ? 'Sin conexión. Tu carrito se conservará para reintentar.' : orderError}>
           {authMode !== 'disabled' && (
             <div className="qr-customer-auth">
               <div className="qr-customer-auth-heading">
@@ -462,8 +332,11 @@ export default function PublicQrMenu() {
                   <span>✓ {customerUser.email || 'Cuenta conectada'}</span>
                   <button type="button" onClick={async () => {
                     await supabase.auth.signOut()
-                    setCustomerUser(null);setTableOpened(false);setViewToken('');setOrderSnapshot(null)
-                    try {if (visitKey) window.localStorage.removeItem(visitKey)} catch {}
+                    setCustomerUser(null)
+                    visit.remember(null)
+                    visit.resetAccess()
+                    setCart({})
+                    setAllergySelection([])
                   }}>Salir</button>
                 </div>
               ) : (
@@ -472,28 +345,14 @@ export default function PublicQrMenu() {
                   <button type="button" className="qr-customer-provider" disabled={authBusy || authLoading || providerAvailability?.apple === false} onClick={() => signInCustomer('apple')}>Continuar con Apple</button>
                 </div>
               )}
-              {providerAvailability && !providerAvailability.google && !providerAvailability.apple && (
-                <p role="status" className="qr-table-warning">Google y Apple todavía no están habilitados. El menú sigue disponible, pero para realizar pedidos con autenticación obligatoria el administrador debe configurar uno de estos accesos.</p>
+              {mustSignIn && !customerUser && providerAvailability && !providerAvailability.google && !providerAvailability.apple && (
+                <p role="status" className="qr-table-warning">El acceso con Google y Apple no está disponible. Puedes pedir ayuda al personal.</p>
               )}
               {authError && <p role="alert" className="qr-table-warning">{authError}</p>}
             </div>
           )}
-          {!tableOpened
-            ? <button className="qr-submit" type="button" onClick={() => openMyTable()} disabled={opening || !canOpenTable || !attentionToken}>
-                {opening ? 'Abriendo…' : 'Habilitar pedidos en mi mesa'}
-              </button>
-            : <button className="qr-submit" type="button" onClick={submitGuestRequest}
-                disabled={!cartItems.length || sending || !canOpenTable || !viewToken || !attentionToken}>
-                {sending ? 'Enviando…' : 'Solicitar productos'}
-              </button>}
-        </>}
-        {!attentionToken && <p className="qr-tracking-privacy">Para realizar pedidos, introduce el código general de seis dígitos que aparece en la pantalla del restaurante.</p>}
-        {orderNotice && <p role="status" className="qr-guest-success">{orderNotice}</p>}
-        {orderError && <p role="alert" className="qr-table-warning">{orderError}</p>}
-        <small>El personal confirma cada solicitud antes de enviarla a cocina. La disponibilidad puede variar hasta ese momento.</small>
-      </section>}
-      </>}
-      <footer className="qr-footer">Menú digital de {menu?.restaurant?.name || 'RestOS+'} · Powered by RestOS+</footer>
+      </CartDialog>}
+      <footer className="qr-footer">{brand.name} · RestOS+</footer>
     </div>
   </main>
 }

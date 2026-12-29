@@ -255,7 +255,7 @@ export default function SettingsPage() {
           description="Publicación y enlace del menú digital de esta sucursal."
           icon="📱"
         >
-          <QrMenuSettings locationId={activeLocation?.id} canManage={canManageSettings} />
+          <QrMenuSettings key={activeLocation?.id} locationId={activeLocation?.id} canManage={canManageSettings} />
         </SettingsSection>
 
       <SettingsSection

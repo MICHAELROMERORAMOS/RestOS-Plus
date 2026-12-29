@@ -1,7 +1,10 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App.jsx'
-import './styles/global.css'
+
+// Load one surface only. POS credentials and employee screens stay out of public QR visits.
+const App = React.lazy(() => window.location.pathname.startsWith('/menu/')
+  ? import('./pages/PublicQrMenu.jsx')
+  : import('./App.jsx'))
 
 class RootErrorBoundary extends React.Component {
   constructor(props) {
@@ -56,7 +59,9 @@ class RootErrorBoundary extends React.Component {
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <RootErrorBoundary>
-      <App />
+      <React.Suspense fallback={<div id="boot-status"><div className="boot-card"><strong>RestOS+</strong><p>Cargando…</p></div></div>}>
+        <App />
+      </React.Suspense>
     </RootErrorBoundary>
   </React.StrictMode>,
 )

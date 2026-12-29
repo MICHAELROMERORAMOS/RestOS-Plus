@@ -14,8 +14,8 @@ export default function QrOrdersPage() {
           <p>Revisa pedidos y solicitudes de atención. El código único de seis dígitos de la sucursal se muestra desde «Código QR» en la barra superior.</p>
         </div>
       </div>
-      <QrAttentionStaff locationId={activeLocation?.id} />
-      <QrGuestOperations locationId={activeLocation?.id} formatMoney={formatMoney} />
+      <QrAttentionStaff key={activeLocation?.id} locationId={activeLocation?.id} />
+      <QrGuestOperations key={activeLocation?.id} locationId={activeLocation?.id} formatMoney={formatMoney} />
     </section>
   )
 }
