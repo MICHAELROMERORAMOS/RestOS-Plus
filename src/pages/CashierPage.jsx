@@ -6,7 +6,8 @@ import InvoiceCustomerFields, {
   validateInvoiceCustomer,
 } from '../components/payments/InvoiceCustomerFields.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
-import { useRestaurant, orderBalance, orderPaidTotal, orderTotal } from '../context/RestaurantContext.jsx'
+import { useRestaurant } from '../context/RestaurantContext.jsx'
+import { cashAccounts, orderBalance } from '../lib/cashAccounts.js'
 import { quickServiceIdentity } from '../lib/quickOrderIdentity.js'
 import { orderNumberLabel } from '../lib/orderNumber.js'
 import {
@@ -17,10 +18,6 @@ import { processOrderRefund } from '../services/refundService.js'
 
 function money(value) {
   return Number(value || 0).toFixed(2)
-}
-
-function groupKeyFor(order) {
-  return [...(order.tableIds || [])].sort().join('|') || `order-${order.id}`
 }
 
 function groupItems(group, { requestableOnly = false } = {}) {
@@ -78,56 +75,19 @@ export default function CashierPage() {
   const [refundBusy, setRefundBusy] = useState(false)
 
 
-  const groups = useMemo(() => {
-    const grouped = new Map()
-
-    state.orders
-      .filter((order) => {
-        if (!['table', 'quick', 'delivery'].includes(order.mode)) return false
-
-        const refundPending = Number(order.refundDue || 0) > 0.005
-        if (refundPending) return true
-
-        return (
-          !['closed', 'cancelled', 'merged'].includes(order.status)
-          && (order.rounds?.length || 0) > 0
-          && orderBalance(order) > 0.005
-        )
-      })
-      .forEach((order) => {
-        const key = groupKeyFor(order)
-        const existing = grouped.get(key) || {
-          key,
-          tableIds: [...(order.tableIds || [])],
-          orders: [],
-        }
-
-        existing.orders.push(order)
-        grouped.set(key, existing)
-      })
-
-    return Array.from(grouped.values())
-      .map((group) => {
-        const orders = group.orders.slice().sort((a, b) => (a.created || 0) - (b.created || 0))
-
-        return {
-          ...group,
-          orders,
-          total: orders.reduce((sum, order) => sum + orderTotal(order), 0),
-          paid: orders.reduce((sum, order) => sum + orderPaidTotal(order), 0),
-          balance: orders.reduce((sum, order) => sum + orderBalance(order), 0),
-          refundDue: orders.reduce((sum, order) => sum + Number(order.refundDue || 0), 0),
-          tableText: group.tableIds.length
-            ? `${group.tableIds.map((id) => tableLabel(id)).join(' + ')} · ${orderNumberLabel(group.orders[0])}`
-            : group.orders[0]?.mode === 'delivery'
-              ? `Domicilio · ${group.orders[0]?.delivery?.customerName || 'Sin cliente'} · ${orderNumberLabel(group.orders[0])}`
-              : group.orders[0]?.mode === 'quick'
-                ? `Servicio rápido · ${quickServiceIdentity(group.orders[0], { manual: manualQuickIdentity })} · ${orderNumberLabel(group.orders[0])}`
-                : orderNumberLabel(group.orders[0]),
-        }
-      })
-      .sort((a, b) => (a.orders[0]?.created || 0) - (b.orders[0]?.created || 0))
-  }, [state.orders, tableLabel, manualQuickIdentity])
+  const groups = useMemo(() => cashAccounts(state.orders).map((group) => {
+    const order = group.orders[0]
+    const label = orderNumberLabel(order)
+    let tableText = label
+    if (group.tableIds.length) {
+      tableText = `${group.tableIds.map((id) => tableLabel(id)).join(' + ')} · ${label}`
+    } else if (order.mode === 'delivery') {
+      tableText = `Domicilio · ${order.delivery?.customerName || 'Sin cliente'} · ${label}`
+    } else if (order.mode === 'quick') {
+      tableText = `Servicio rápido · ${quickServiceIdentity(order, { manual: manualQuickIdentity })} · ${label}`
+    }
+    return { ...group, tableText }
+  }), [state.orders, tableLabel, manualQuickIdentity])
 
   const splitGroup = splitGroupKey
     ? groups.find((group) => group.key === splitGroupKey) || null
@@ -373,7 +333,7 @@ export default function CashierPage() {
         <div className="list cashier-groups">
           {groups.length ? groups.map((group) => {
             const unpaid = group.paid <= 0.005 && group.refundDue <= 0.005
-            const refundPending = group.refundDue > 0.005
+            const refundPending = group.refundPending
 
             return (
               <div className="row cashier-row cashier-group-row" key={group.key}>

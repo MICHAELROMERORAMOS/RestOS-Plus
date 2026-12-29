@@ -138,12 +138,25 @@ export default function Topbar({
           )}
 
           {!isCentral && canCompanyControl && (
-            <button className="btn" onClick={onEnterCentral}>🏢 Control central</button>
+            <button className="btn" onClick={onEnterCentral} aria-label="Control central">
+              <span className="top-action-extra">🏢 Control </span>central
+            </button>
           )}
 
-          {isBranch && canViewQrCode && <button className="btn" type="button" onClick={onShowQrCode} title="Mostrar el código de seis dígitos para solicitar atención">🔐 Código QR</button>}
-          {isBranch && canKitchen && <button className="btn" onClick={onKitchen}>🍳 Cocina</button>}
-          {isBranch && canOrder && <button className="btn primary" onClick={onNewOrder}>＋ Nuevo pedido</button>}
+          {isBranch && canViewQrCode && (
+            <button className="btn" type="button" onClick={onShowQrCode} aria-label="Código QR"
+              title="Mostrar el código de seis dígitos para solicitar atención">
+              <span className="top-action-extra">🔐 </span>Código QR
+            </button>
+          )}
+          {isBranch && canKitchen && (
+            <button className="btn" onClick={onKitchen}><span className="top-action-extra">🍳 </span>Cocina</button>
+          )}
+          {isBranch && canOrder && (
+            <button className="btn primary" onClick={onNewOrder} aria-label="Nuevo pedido">
+              ＋ <span className="top-action-detail">Nuevo </span>pedido
+            </button>
+          )}
         </div>
 
         <button

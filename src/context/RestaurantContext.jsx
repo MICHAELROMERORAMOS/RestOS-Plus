@@ -12,6 +12,7 @@ import {
 import { loadMenuCatalog } from '../services/menuService.js'
 import { loadProductInventoryAvailability } from '../services/inventoryService.js'
 import { formatMoneyValue } from '../lib/currency.js'
+import { orderBalance, orderPaidTotal, orderTotal } from '../lib/cashAccounts.js'
 import {
   loadRestaurantSettings,
   saveInventoryStockControl,
@@ -46,6 +47,8 @@ import {
   updateQuickOrderIdentityRemote,
   unsubscribeOperationalChanges,
 } from '../services/operationalService.js'
+
+export { orderBalance, orderPaidTotal, orderTotal }
 
 const RestaurantContext = createContext(null)
 const STORAGE_KEY = 'restos-plus-demo-state-v3'
@@ -234,28 +237,6 @@ function loadInitialState() {
     // Corrupted demo data should never prevent the app from starting.
   }
   return createInitialDemoState()
-}
-
-export function orderTotal(order) {
-  if (order?.serverTotal != null && Number.isFinite(Number(order.serverTotal))) {
-    return Number(order.serverTotal)
-  }
-
-  return (order.rounds || [])
-    .flatMap((round) => round.items || [])
-    .filter((item) => !item.voided)
-    .reduce((sum, item) => sum + item.price * item.quantity, 0)
-}
-
-export function orderPaidTotal(order) {
-  if (order?.paidTotal != null && Number.isFinite(Number(order.paidTotal))) {
-    return Number(order.paidTotal)
-  }
-  return (order.payments || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
-}
-
-export function orderBalance(order) {
-  return Math.max(0, orderTotal(order) - orderPaidTotal(order))
 }
 
 export function orderHasInvoice(order) {
