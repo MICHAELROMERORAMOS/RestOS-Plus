@@ -65,6 +65,7 @@ export function AuthProvider({ children }) {
   const [pendingState, setPendingState] = useState(null)
 
   const enterDesignMode = useCallback(() => {
+    if (!import.meta.env.DEV) return
     sessionStorage.setItem(DESIGN_SESSION_KEY, '1')
     setPermissions(new Set(ALL_PERMISSIONS))
     setUserContext({
@@ -185,10 +186,11 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let alive = true
     async function initialize() {
-      if (sessionStorage.getItem(DESIGN_SESSION_KEY)) {
+      if (import.meta.env.DEV && sessionStorage.getItem(DESIGN_SESSION_KEY)) {
         enterDesignMode()
         return
       }
+      if (!import.meta.env.DEV) sessionStorage.removeItem(DESIGN_SESSION_KEY)
       if (!isSupabaseConfigured) {
         if (alive) setMode('signedOut')
         return
@@ -204,7 +206,7 @@ export function AuthProvider({ children }) {
     }
     initialize()
     const unsubscribe = subscribeToAuth((event, session) => {
-      if (!alive || sessionStorage.getItem(DESIGN_SESSION_KEY)) return
+      if (!alive || (import.meta.env.DEV && sessionStorage.getItem(DESIGN_SESSION_KEY))) return
       if (event === 'SIGNED_OUT') setMode('signedOut')
       if (event === 'SIGNED_IN' && session?.user) handleUser(session.user)
     })

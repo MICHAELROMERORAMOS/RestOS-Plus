@@ -1,3 +1,4 @@
+import ModalFrame from '../../components/ModalFrame.jsx'
 import React from 'react'
 import { orderPaidTotal } from '../../context/RestaurantContext.jsx'
 import { orderNumberLabel } from '../../lib/orderNumber.js'
@@ -28,7 +29,7 @@ export default function DeliveredOrderModal({
   onLoadMore,
 }) {
   return (
-    <div className="modal open delivered-history-modal" onClick={onClose}>
+    <ModalFrame className="modal open delivered-history-modal" onClick={onClose}>
       <div className="modal-card delivered-history-card" onClick={(event) => event.stopPropagation()}>
         <div className="section-title">
           <div><h3>📦 Historial de entregas</h3><p className="muted">Solo productos entregados y no anulados.</p></div>
@@ -86,6 +87,6 @@ export default function DeliveredOrderModal({
           </div>
         )}
       </div>
-    </div>
+    </ModalFrame>
   )
 }

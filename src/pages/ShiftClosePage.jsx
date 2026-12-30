@@ -1,3 +1,5 @@
+import { Feedback } from '../components/Feedback.jsx'
+import { showMessage, askConfirmation } from '../lib/userFeedback.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
@@ -79,13 +81,12 @@ export default function ShiftClosePage() {
     if (!shift || closing || !canClose) return
 
     if (!shift.blockers?.canClose) {
-      window.alert('No se puede cerrar el turno mientras existan operaciones pendientes.')
+      showMessage('No se puede cerrar el turno mientras existan operaciones pendientes.')
       return
     }
 
-    const confirmed = window.confirm(
-      `¿Cerrar el turno #${shift.shiftNumber}?\n\nCobros: ${formatMoney(shift.salesTotal)}\nReembolsos: ${formatMoney(shift.refundTotal)}\nNeto del turno: ${formatMoney(shift.netSalesTotal)}\nPagos: ${shift.paymentCount}\nFacturas: ${shift.invoiceCount}\n\nSe abrirá inmediatamente un nuevo turno con contadores en cero. Las ventas históricas NO se eliminan.`,
-    )
+    const confirmed = await askConfirmation(
+      `¿Cerrar el turno #${shift.shiftNumber}?\n\nCobros: ${formatMoney(shift.salesTotal)}\nReembolsos: ${formatMoney(shift.refundTotal)}\nNeto del turno: ${formatMoney(shift.netSalesTotal)}\nPagos: ${shift.paymentCount}\nFacturas: ${shift.invoiceCount}\n\nSe abrirá inmediatamente un nuevo turno con contadores en cero. Las ventas históricas NO se eliminan.`, { title: 'Cerrar turno', confirmLabel: 'Cerrar turno', tone: 'warning' })
     if (!confirmed) return
 
     setClosing(true)
@@ -122,7 +123,7 @@ export default function ShiftClosePage() {
   if (auth.isDesignMode) {
     return (
       <section className="view active">
-        <div className="hero"><div><h2>Cierre de turno</h2><p>Disponible al ingresar con Supabase.</p></div></div>
+        <div className="hero"><div><h2>Cierre de turno</h2><p>Inicia sesión con una cuenta autorizada.</p></div></div>
         <div className="card empty-block">El cierre real de turno está deshabilitado en Modo diseño.</div>
       </section>
     )
@@ -138,13 +139,13 @@ export default function ShiftClosePage() {
         <button className="btn" onClick={refresh} disabled={loading || closing}>↻ Actualizar</button>
       </div>
 
-      {error && <div className="notice warn">{error}</div>}
+      {error && <Feedback tone="error">{error}</Feedback>}
 
       {lastClosed && (
-        <div className="notice ok shift-closed-notice">
+        <Feedback tone="success" className="shift-closed-notice">
           Turno #{lastClosed.shiftNumber} cerrado correctamente por {lastClosed.closedByName || 'usuario'}.
           El turno #{shift?.shiftNumber} comenzó con ventas en cero.
-        </div>
+        </Feedback>
       )}
 
       {loading ? (
@@ -235,7 +236,7 @@ export default function ShiftClosePage() {
               </label>
 
               {!canClose && (
-                <div className="notice warn">Tu rol puede consultar el turno, pero no cerrarlo.</div>
+                <Feedback tone="warning">Tu rol puede consultar el turno, pero no cerrarlo.</Feedback>
               )}
 
               <button

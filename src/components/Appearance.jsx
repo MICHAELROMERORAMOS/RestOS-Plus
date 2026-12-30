@@ -1,3 +1,5 @@
+import { Feedback } from './Feedback.jsx'
+import { notify, publicMessage } from '../lib/userFeedback.js'
 import React, {useRef, useState} from 'react'
 import {themes, resolveTheme, changeTheme} from '../lib/themes.js'
 import {saveAppearance} from '../services/settingsService.js'
@@ -22,14 +24,14 @@ export default function Appearance({record, location, onSaved, persist = saveApp
     if (lock.current || selected === current) return
     lock.current = true
     setBusy(true)
-    setMessage('Guardando…')
+    setMessage('')
     try {
       const extra = changeTheme(record.extra, target, selected)
       onSaved(await persist(record.restaurant_id, record.extra, extra))
       setDraft(null)
-      setMessage('Tema guardado.')
+      notify('Tema guardado.')
     } catch (error) {
-      setMessage(error.message)
+      setMessage(publicMessage(error))
     } finally {
       lock.current = false
       setBusy(false)
@@ -63,10 +65,11 @@ export default function Appearance({record, location, onSaved, persist = saveApp
       <div>Para llevar <b>Listo</b></div>
     </div>
     <div className="theme-actions">
-      <button type="button" className="btn primary" disabled={selected === current} onClick={save}>Guardar tema</button>
+      <button type="button" className="btn primary" disabled={selected === current} onClick={save}>{busy ? 'Guardando…' : 'Guardar tema'}</button>
       <button type="button" className="btn" onClick={() => choose(null)}>Cancelar</button>
       <button type="button" className="linkbtn" onClick={() => choose('original')}>Restaurar original</button>
-      <span role="status">{message}</span>
+      
     </div>
+  {message && <Feedback tone="error">{message}</Feedback>}
   </fieldset>
 }

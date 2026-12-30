@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback } from '../components/Feedback.jsx'
+import { showMessage, askText, askConfirmation } from '../lib/userFeedback.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import {
@@ -90,9 +93,8 @@ export default function PlatformCompaniesPage() {
   }, [auth.userContext?.platformAdmin])
 
   async function approve(request) {
-    const confirmed = window.confirm(
-      `¿Aprobar la creación de “${request.companyName}”?\n\nSe creará automáticamente la empresa, su sucursal “${request.primaryBranchName || 'Principal'}”, los roles base y ${request.ownerName} quedará como Owner. La suscripción comenzará hoy y tendrá 1 sucursal permitida inicialmente.`,
-    )
+    const confirmed = await askConfirmation(
+      `¿Aprobar la creación de “${request.companyName}”?\n\nSe creará automáticamente la empresa, su sucursal “${request.primaryBranchName || 'Principal'}”, los roles base y ${request.ownerName} quedará como Owner. La suscripción comenzará hoy y tendrá 1 sucursal permitida inicialmente.`, { title: 'Aprobar empresa', confirmLabel: 'Aprobar empresa', tone: 'warning' })
     if (!confirmed) return
 
     setBusyId(request.id)
@@ -100,8 +102,8 @@ export default function PlatformCompaniesPage() {
     try {
       const result = await approveCompanyRegistration(request.id)
       await refresh()
-      window.alert(
-        `Empresa creada correctamente.\n\nEmpresa: ${result?.company_name || request.companyName}\nCódigo de empresa: ${result?.join_code || 'generado'}\nSucursales permitidas: ${result?.allowed_branch_count || 1}`,
+      showMessage(
+        `Empresa creada correctamente.\n\nEmpresa: ${result?.company_name || request.companyName}\nCódigo de empresa: ${result?.join_code || 'generado'}\nSucursales permitidas: ${result?.allowed_branch_count || 1}`, { title: 'Empresa creada', tone: 'success' }
       )
     } catch (err) {
       setError(adminError(err))
@@ -111,9 +113,9 @@ export default function PlatformCompaniesPage() {
   }
 
   async function reject(request) {
-    const reason = window.prompt(
+    const reason = await askText(
       `Motivo para rechazar la solicitud de “${request.companyName}” (opcional):`,
-      '',
+      '', { title: 'Rechazar empresa', inputLabel: 'Motivo (opcional)', confirmLabel: 'Rechazar', tone: 'error' }
     )
     if (reason === null) return
 
@@ -130,11 +132,10 @@ export default function PlatformCompaniesPage() {
   }
 
   async function sendCapacityCode(request) {
-    const confirmed = window.confirm(
+    const confirmed = await askConfirmation(
       request.status === 'pending'
         ? `¿Confirmar que el pago de “${request.companyName}” fue recibido y enviar el código por correo al administrador principal?`
-        : `¿Generar y enviar un nuevo código de activación para “${request.companyName}”? El código anterior dejará de ser válido.`,
-    )
+        : `¿Generar y enviar un nuevo código de activación para “${request.companyName}”? El código anterior dejará de ser válido.`, { title: 'Enviar código de activación', confirmLabel: 'Enviar código', tone: 'warning' })
     if (!confirmed) return
 
     setCapacityBusyId(request.id)
@@ -154,9 +155,8 @@ export default function PlatformCompaniesPage() {
   }
 
   async function cancelCapacityRequest(request) {
-    const confirmed = window.confirm(
-      `¿Cancelar la solicitud de ampliación de “${request.companyName}” por +${request.additionalBranches} sucursal(es)?`,
-    )
+    const confirmed = await askConfirmation(
+      `¿Cancelar la solicitud de ampliación de “${request.companyName}” por +${request.additionalBranches} sucursal(es)?`, { title: 'Cancelar ampliación', confirmLabel: 'Cancelar ampliación', tone: 'error' })
     if (!confirmed) return
 
     setCapacityBusyId(request.id)
@@ -197,15 +197,15 @@ export default function PlatformCompaniesPage() {
 
     const allowed = Number(editingCompany.allowedBranchCount)
     if (!editingCompany.subscriptionStartedAt) {
-      window.alert('Selecciona la fecha de suscripción.')
+      showMessage('Selecciona la fecha de suscripción.')
       return
     }
     if (!Number.isInteger(allowed) || allowed < 1 || allowed > 1000) {
-      window.alert('El número de sucursales permitidas debe ser un entero entre 1 y 1000.')
+      showMessage('El número de sucursales permitidas debe ser un entero entre 1 y 1000.')
       return
     }
     if (allowed < Number(editingCompany.activeBranchCount || 0)) {
-      window.alert(
+      showMessage(
         `Esta empresa tiene ${editingCompany.activeBranchCount} sucursales activas. Primero debes desactivar las excedentes o asignar un límite igual o mayor.`,
       )
       return
@@ -231,7 +231,7 @@ export default function PlatformCompaniesPage() {
   if (!auth.userContext?.platformAdmin) {
     return (
       <section className="view active">
-        <div className="notice warn">Esta sección es exclusiva de la administración de RestOS+.</div>
+        <Feedback tone="warning">Esta sección es exclusiva de la administración de RestOS+.</Feedback>
       </section>
     )
   }
@@ -246,8 +246,8 @@ export default function PlatformCompaniesPage() {
         <button className="btn" onClick={refresh} disabled={loading}>↻ Actualizar</button>
       </div>
 
-      {error && <div className="notice warn">{error}</div>}
-      {actionMessage && <div className="notice platform-action-success">{actionMessage}</div>}
+      {error && <Feedback tone="error">{error}</Feedback>}
+      {actionMessage && <Feedback tone="success">{actionMessage}</Feedback>}
 
       <div className="grid stats">
         <div className="card stat">
@@ -471,7 +471,7 @@ export default function PlatformCompaniesPage() {
       )}
 
       {editingCompany && (
-        <div className="modal open" onClick={() => !subscriptionSaving && setEditingCompany(null)}>
+        <ModalFrame className="modal open" onClick={() => !subscriptionSaving && setEditingCompany(null)}>
           <form
             className="modal-card platform-subscription-modal"
             onSubmit={saveSubscription}
@@ -529,10 +529,10 @@ export default function PlatformCompaniesPage() {
               </small>
             </label>
 
-            <div className="notice">
+            <Feedback tone="info">
               Al alcanzar este límite, la empresa no podrá crear ni reactivar más sucursales.
-              El bloqueo se valida directamente en Supabase, no solamente en la interfaz.
-            </div>
+
+            </Feedback>
 
             <div className="platform-subscription-actions">
               <button type="button" className="btn" disabled={subscriptionSaving} onClick={() => setEditingCompany(null)}>
@@ -543,7 +543,7 @@ export default function PlatformCompaniesPage() {
               </button>
             </div>
           </form>
-        </div>
+        </ModalFrame>
       )}
     </section>
   )

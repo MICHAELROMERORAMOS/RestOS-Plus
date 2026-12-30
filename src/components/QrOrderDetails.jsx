@@ -1,3 +1,4 @@
+import { Feedback } from '../components/Feedback.jsx'
 import React, { useEffect, useRef } from 'react'
 import { confirmedTotal, requestTotal, visitTime } from '../lib/qrVisit.js'
 
@@ -22,7 +23,7 @@ export function Receipt({ snapshot, price, timezone, onRefresh, error }) {
       <div><small className="qr-section-eyebrow">ESTA VISITA</small><h2>Mis pedidos</h2></div>
       <button type="button" className="qr-refresh" onClick={onRefresh}>Actualizar</button>
     </div>
-    {error && <p className="qr-table-warning" role="alert">{error}</p>}
+    {error && <Feedback tone="error">{error}</Feedback>}
     {snapshot?.orderClosed && <div className="qr-tracking-closed">Visita finalizada. El historial de este dispositivo está disponible hasta 48 horas desde su activación.</div>}
     {!requests.length && <p className="qr-tracking-empty">No hay solicitudes para esta visita en este navegador.</p>}
     {requests.length > 0 && <div className="qr-confirmed"><span>Total confirmado</span><strong>{price(confirmedTotal(requests))}</strong></div>}
@@ -75,13 +76,13 @@ export function CartDialog({ title, summary, price, adjust, allergies, close, se
         <b>{item.blocked ? '—' : price(item.price * item.quantity)}</b>
         <Quantity product={item} quantity={item.quantity} adjust={adjust} blocked={item.blocked} />
       </article>)}
-      {allergies.length > 0 && <p className="qr-table-warning">Alergias declaradas · {allergies.join(', ')}. Consulta al personal antes de pedir.</p>}
-      {summary.items.length > 25 && <p role="alert">Puedes enviar hasta 25 productos diferentes en cada solicitud.</p>}
+      {allergies.length > 0 && <Feedback tone="warning">Alergias declaradas · {allergies.join(', ')}. Consulta al personal antes de pedir.</Feedback>}
+      {summary.items.length > 25 && <Feedback tone="warning">Puedes enviar hasta 25 productos diferentes en cada solicitud.</Feedback>}
       {children}
       <p className="qr-explain">El personal revisará tu solicitud antes de enviarla a preparación. Solo se cobrarán los productos confirmados.</p>
     </div>
     <div className="qr-cart-end">
-      {error && <p className="qr-table-warning" role="alert">{error}</p>}
+      {error && <Feedback tone="error">{error}</Feedback>}
       <div className="qr-guest-total"><span>Total estimado</span><strong>{price(summary.total)}</strong></div>
       <div className="qr-cart-actions">
         <button type="button" disabled={sending} className="qr-refresh" onClick={close}>Seguir eligiendo</button>

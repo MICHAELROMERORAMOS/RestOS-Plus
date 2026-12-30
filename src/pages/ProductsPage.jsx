@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback } from '../components/Feedback.jsx'
+import { showMessage, askConfirmation, notify } from '../lib/userFeedback.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
@@ -124,7 +127,7 @@ export default function ProductsPage() {
         const configs = await loadDirectProductMasterConfig(restaurantId, [product.id])
         directConfig = configs[String(product.id)] || null
       } catch (error) {
-        window.alert(error?.message || 'No se pudieron cargar los datos de inventario de este producto.')
+        showMessage(error?.message || 'No se pudieron cargar los datos de inventario de este producto.')
         return
       }
     }
@@ -259,7 +262,7 @@ export default function ProductsPage() {
     event.preventDefault()
     const name = categoryName.trim()
     if (!name) return
-    if (!restaurantId) return window.alert('No se encontró el restaurante activo.')
+    if (!restaurantId) return showMessage('No se encontró el restaurante activo.')
 
     setSaving(true)
     try {
@@ -268,7 +271,7 @@ export default function ProductsPage() {
       await refreshCatalog()
       setForm((current) => ({ ...current, categoryId: current.categoryId || category.id }))
     } catch (error) {
-      window.alert(
+      showMessage(
         error?.code === '23505'
           ? 'Ya existe una categoría con ese nombre.'
           : (error?.message || 'No se pudo crear la categoría.'),
@@ -282,7 +285,7 @@ export default function ProductsPage() {
     event.preventDefault()
 
     if (!restaurantId) {
-      return window.alert('No se encontró la empresa activa.')
+      return showMessage('No se encontró la empresa activa.')
     }
 
     const price = Number(String(form.price).replace(',', '.'))
@@ -303,39 +306,37 @@ export default function ProductsPage() {
       }
     })
 
-    if (!form.name.trim()) return window.alert('Escribe el nombre del producto.')
-    if (!Number.isFinite(price) || price < 0) return window.alert('Escribe un precio válido.')
-    if (!Number.isFinite(taxRate) || taxRate < 0) return window.alert('La tasa de impuesto no es válida.')
+    if (!form.name.trim()) return showMessage('Escribe el nombre del producto.')
+    if (!Number.isFinite(price) || price < 0) return showMessage('Escribe un precio válido.')
+    if (!Number.isFinite(taxRate) || taxRate < 0) return showMessage('La tasa de impuesto no es válida.')
     if (locationSettings.some((location) => (
       location.priceOverride != null
       && (!Number.isFinite(location.priceOverride) || location.priceOverride < 0)
     ))) {
-      return window.alert('Revisa los precios específicos por sucursal.')
+      return showMessage('Revisa los precios específicos por sucursal.')
     }
 
     if (form.directInventory) {
       if (!canManageInventory) {
-        return window.alert('Tu rol necesita permiso de inventario para vincular un producto directamente al stock.')
+        return showMessage('Tu rol necesita permiso de inventario para vincular un producto directamente al stock.')
       }
       if (![inventoryAverageCost, inventoryMinStock].every((value) => Number.isFinite(value) && value >= 0)) {
-        return window.alert('Revisa costo unitario y stock mínimo.')
+        return showMessage('Revisa costo unitario y stock mínimo.')
       }
       if (inventoryMaxStock != null && (!Number.isFinite(inventoryMaxStock) || inventoryMaxStock < inventoryMinStock)) {
-        return window.alert('El stock máximo no puede ser menor que el stock mínimo.')
+        return showMessage('El stock máximo no puede ser menor que el stock mínimo.')
       }
     }
 
     if (form.id && form.inventoryMode === 'recipe' && form.directInventory) {
-      const replaceRecipe = window.confirm(
-        'Este producto actualmente descuenta inventario mediante una receta.\n\nSi continúas, la receta será reemplazada por descuento directo de 1 unidad del producto. ¿Continuar?',
-      )
+      const replaceRecipe = await askConfirmation(
+        'Este producto actualmente descuenta inventario mediante una receta.\n\nSi continúas, la receta será reemplazada por descuento directo de 1 unidad del producto. ¿Continuar?', { title: 'Cambiar método de inventario', confirmLabel: 'Reemplazar receta', tone: 'warning' })
       if (!replaceRecipe) return
     }
 
     if (form.id && form.inventoryMode === 'direct' && !form.directInventory) {
-      const disableDirect = window.confirm(
-        '¿Desactivar el descuento directo de inventario para este producto?\n\nLos movimientos históricos se conservarán, pero las próximas ventas dejarán de descontar este artículo hasta que configures otro método.',
-      )
+      const disableDirect = await askConfirmation(
+        '¿Desactivar el descuento directo de inventario para este producto?\n\nLos movimientos históricos se conservarán, pero las próximas ventas dejarán de descontar este artículo hasta que configures otro método.', { title: 'Desactivar descuento de stock', confirmLabel: 'Desactivar', tone: 'warning' })
       if (!disableDirect) return
     }
 
@@ -364,8 +365,9 @@ export default function ProductsPage() {
       await Promise.all([refreshCatalog(), refreshMenu()])
       setShowProduct(false)
       setForm(emptyProduct)
+      notify('Producto guardado.')
     } catch (error) {
-      window.alert(
+      showMessage(
         error?.code === '23505'
           ? 'El SKU ya está siendo utilizado por otro producto.'
           : (error?.message || 'No se pudo guardar el producto.'),
@@ -390,7 +392,7 @@ export default function ProductsPage() {
         )}
       </div>
 
-      {catalogError && <div className="notice warn">{catalogError}</div>}
+      {catalogError && <Feedback tone="error">{catalogError}</Feedback>}
       <div className="grid two">
         <div className="card">
           <div className="section-title">
@@ -455,7 +457,7 @@ export default function ProductsPage() {
         </div>
 
         {catalogLoading ? (
-          <div className="empty-inline">Cargando catálogo maestro desde Supabase…</div>
+          <div className="empty-inline">Cargando catálogo…</div>
         ) : products.length ? (
           <div className="menu-product-list">
             {products.map((product) => (
@@ -523,7 +525,7 @@ export default function ProductsPage() {
       </div>
 
       {showProduct && (
-        <div className="modal open product-form-modal" onClick={() => !saving && setShowProduct(false)}>
+        <ModalFrame className="modal open product-form-modal" onClick={() => !saving && setShowProduct(false)}>
           <form className="modal-card product-form-card" onSubmit={saveProduct} onClick={(event) => event.stopPropagation()}>
             <div className="section-title product-form-head">
               <div>
@@ -660,7 +662,7 @@ export default function ProductsPage() {
                 </div>
 
                 {!(locations || []).length && (
-                  <div className="notice warn">No hay sucursales disponibles para este usuario.</div>
+                  <Feedback tone="warning">No hay sucursales disponibles para este usuario.</Feedback>
                 )}
               </section>
 
@@ -755,9 +757,9 @@ export default function ProductsPage() {
                     })}
                   </div>
                 ) : (
-                  <div className="notice warn">
+                  <Feedback tone="warning">
                     El catálogo de alérgenos no está disponible. Actualiza el menú antes de guardar cambios de seguridad alimentaria.
-                  </div>
+                  </Feedback>
                 )}
 
                 <div className="product-allergen-note">
@@ -784,11 +786,11 @@ export default function ProductsPage() {
                 </label>
 
                 {!canManageInventory && (
-                  <div className="notice warn">Tu rol puede administrar productos, pero necesita <b>inventory.manage</b> para crear stock directo.</div>
+                  <Feedback tone="warning">Tu rol puede administrar productos, pero necesita permiso de inventario para crear stock directo.</Feedback>
                 )}
 
                 {form.inventoryMode === 'recipe' && !form.directInventory && (
-                  <div className="notice">Este producto actualmente descuenta inventario mediante <b>receta</b>. La receta se administra desde Inventario.</div>
+                  <Feedback tone="info">Este producto actualmente descuenta inventario mediante <b>receta</b>. La receta se administra desde Inventario.</Feedback>
                 )}
 
                 {form.directInventory && (
@@ -838,9 +840,9 @@ export default function ProductsPage() {
                       />
                     </label>
 
-                    <div className="notice">
+                    <Feedback tone="info">
                       <b>El stock físico no se define aquí.</b> Las existencias se registran y controlan por sucursal desde Inventario. El costo y los límites son datos maestros del artículo.
-                    </div>
+                    </Feedback>
                   </div>
                 )}
               </div>
@@ -857,11 +859,11 @@ export default function ProductsPage() {
 
             <div className="product-form-footer">
               <button className="btn primary full" type="submit" disabled={saving}>
-                {saving ? 'Guardando en Supabase…' : 'Guardar producto'}
+                {saving ? 'Guardando…' : 'Guardar producto'}
               </button>
             </div>
           </form>
-        </div>
+        </ModalFrame>
       )}
     </section>
   )

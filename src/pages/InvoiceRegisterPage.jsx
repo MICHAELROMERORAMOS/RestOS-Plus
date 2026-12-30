@@ -1,3 +1,5 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { showMessage } from '../lib/userFeedback.js'
 import React, { useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
@@ -101,11 +103,11 @@ export default function InvoiceRegisterPage() {
     event?.preventDefault()
 
     if (!filters.from || !filters.to) {
-      return window.alert('Selecciona la fecha inicial y la fecha final.')
+      return showMessage('Selecciona la fecha inicial y la fecha final.')
     }
 
     if (filters.from > filters.to) {
-      return window.alert('La fecha inicial no puede ser posterior a la fecha final.')
+      return showMessage('La fecha inicial no puede ser posterior a la fecha final.')
     }
 
     setLoading(true)
@@ -114,7 +116,7 @@ export default function InvoiceRegisterPage() {
       setRows(await listPaidInvoices(restaurantId, activeLocation?.id, filters))
       setHasSearched(true)
     } catch (error) {
-      window.alert(error.message)
+      showMessage(error.message)
     } finally {
       setLoading(false)
     }
@@ -174,12 +176,10 @@ export default function InvoiceRegisterPage() {
       </div>
 
       <div className="card section-gap">
-        <div className="section-title"><div><h3>Registro de facturas</h3><p className="muted">El origen del pedido aparece en la columna “Servicio”.</p></div>{hasSearched && <span className="badge">{rows.length} resultados</span>}</div>
+        <div className="section-title"><div><h3>Registro de facturas</h3></div>{hasSearched && <span className="badge">{rows.length} resultados</span>}</div>
         {loading ? <div className="empty-inline">Consultando facturas…</div> : !hasSearched ? (
           <div className="invoice-search-empty">
-            <span>Consulta bajo demanda</span>
             <h4>Selecciona las fechas para cargar las facturas</h4>
-            <p>Al entrar en esta ventana no se realiza ninguna consulta de facturas a Supabase.</p>
           </div>
         ) : rows.length ? (
           <div className="table-wrap">
@@ -211,7 +211,7 @@ export default function InvoiceRegisterPage() {
       </div>
 
       {selected && (
-        <div className="modal open invoice-detail-modal" onClick={() => setSelected(null)}>
+        <ModalFrame className="modal open invoice-detail-modal" onClick={() => setSelected(null)}>
           <div className="modal-card invoice-detail-card" onClick={(event) => event.stopPropagation()}>
             <div className="section-title"><div><h3>{selected.invoiceNumber}</h3><p className="muted">Orden #{selected.orderNumber} · {new Date(selected.issuedAt).toLocaleString('es-CO')} · {selected.voided ? 'Anulada' : 'Válida'}</p></div><button className="btn" onClick={() => setSelected(null)}>×</button></div>
             <OriginSummary invoice={selected} />
@@ -229,7 +229,7 @@ export default function InvoiceRegisterPage() {
             )}
             <div className="totals"><div>Subtotal <b>{formatMoney(selected.subtotal)}</b></div><div>IVA <b>{formatMoney(selected.taxTotal)}</b></div><div>Total <b>{formatMoney(selected.total)}</b></div><div>Valor pagado <b>{formatMoney(selected.paidTotal || selected.total)}</b></div></div>
           </div>
-        </div>
+        </ModalFrame>
       )}
     </section>
   )

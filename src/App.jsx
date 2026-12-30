@@ -1,3 +1,5 @@
+import { showMessage, askConfirmation } from './lib/userFeedback.js'
+import { useFeedbackScope } from './components/Feedback.jsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import { RestaurantProvider, useRestaurant } from './context/RestaurantContext.jsx'
@@ -62,6 +64,7 @@ function MainApplication() {
   )
 
   const activeScope = scopeForView(activeView)
+  useFeedbackScope(`${auth.userContext?.id || auth.mode}:${auth.userContext?.membership?.restaurant_id || ''}:${restaurant.activeLocation?.id || ''}:${activeView}`)
 
   // Session storage is isolated per browser tab. Saved identities are checked against
   // the authenticated restaurant, user and fully loaded branch before restoration.
@@ -195,7 +198,7 @@ function MainApplication() {
     const item = accessibleItems.find((candidate) => candidate.id === view)
 
     if (!item) {
-      window.alert('Tu usuario no tiene permiso para abrir este módulo.')
+      showMessage('Tu usuario no tiene permiso para abrir este módulo.')
       return false
     }
 
@@ -223,16 +226,15 @@ function MainApplication() {
     const status = restaurant.getTableVisualStatus(tableId)
 
     if (status === 'free' && !confirmed) {
-      const accepted = window.confirm(
-        `¿Deseas abrir ${restaurant.tableLabel(tableId)} para tomar el pedido?`,
-      )
+      const accepted = await askConfirmation(
+        `¿Deseas abrir ${restaurant.tableLabel(tableId)} para tomar el pedido?`, { title: 'Abrir mesa', confirmLabel: 'Abrir mesa', tone: 'info' })
       if (!accepted) return { ok: false, cancelled: true }
     }
 
     const result = await restaurant.openTable(tableId)
     if (!result?.ok) {
       if (!confirmed && !result?.cancelled) {
-        window.alert(result?.message || 'No se pudo abrir la mesa.')
+        showMessage(result?.message || 'No se pudo abrir la mesa.')
       }
       return result
     }
@@ -357,6 +359,7 @@ function MainApplication() {
 function AuthenticatedApplication() {
   const auth = useAuth()
   const platformSurface = isPlatformAdminSurface()
+  useFeedbackScope(`${auth.mode}:${auth.userContext?.id || ''}`)
 
   useEffect(() => {
     if (!platformSurface && isLegacyPlatformPath()) {

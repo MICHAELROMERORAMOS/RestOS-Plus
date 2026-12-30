@@ -1,3 +1,4 @@
+import { showMessage } from '../../lib/userFeedback.js'
 import React, { useEffect, useState } from 'react'
 
 export default function Topbar({
@@ -50,13 +51,13 @@ export default function Topbar({
       const target = document.documentElement
       const request = target.requestFullscreen || target.webkitRequestFullscreen
       if (!request) {
-        window.alert('Este navegador o televisor no permite activar pantalla completa desde la página.')
+        showMessage('Este navegador o televisor no permite activar pantalla completa desde la página.')
         return
       }
 
       await request.call(target)
     } catch {
-      window.alert('No fue posible activar pantalla completa. Inténtalo nuevamente desde este botón.')
+      showMessage('No fue posible activar pantalla completa. Inténtalo nuevamente desde este botón.')
     }
   }
 

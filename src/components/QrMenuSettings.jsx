@@ -1,3 +1,5 @@
+import { copyText } from '../lib/userFeedback.js'
+import { Feedback } from '../components/Feedback.jsx'
 import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 
@@ -106,7 +108,7 @@ export default function QrMenuSettings({ locationId, canManage }) {
       </div>
       {!enabled && <p className="qr-auth-provider-note">{attention.enabled ? 'Solo atención, sin carta publicada.' : 'La carta y los servicios están desactivados.'}</p>}
       <p className="qr-auth-provider-note">Para bloquear los pedidos de una mesa, mantenla presionada en Mesas. El acceso dura hasta 4 horas y termina al cerrar la cuenta.</p>
-      {notice && <p role="status" className="notice">{notice}</p>}
+      {notice && <Feedback tone="success">{notice}</Feedback>}
     </div>
     <label className="toggle-row operational-setting-row">
       <span><b>Publicar menú de esta sucursal</b><small>Los productos activos y sus precios serán visibles públicamente.</small></span>
@@ -138,7 +140,7 @@ export default function QrMenuSettings({ locationId, canManage }) {
         ))}
       </div>
       {authMode !== 'disabled' && <p className="qr-auth-provider-note">
-        Google y Apple requieren configurar sus proveedores OAuth y las URL de retorno en Supabase Auth antes de que los clientes puedan utilizarlos.
+        El acceso con Google o Apple requiere que estos métodos estén habilitados. Contacta con el administrador si no están disponibles.
       </p>}
     </div>
     <div className="qr-attention-settings-panel">
@@ -165,10 +167,10 @@ export default function QrMenuSettings({ locationId, canManage }) {
       </div>}
       <p className="qr-auth-provider-note">El mismo código abre las funciones de atención y «Realizar pedido» cuando el menú y la mesa lo permiten. Se consulta en «🔐 Código QR» desde Mesas, Caja y otras ventanas autorizadas.</p>
     </div>
-    {error && <p role="alert" style={{color:'var(--danger)'}}>{error}</p>}
+    {error && <Feedback tone="error">{error}</Feedback>}
     {locationId && <div style={{overflowWrap:'anywhere',marginTop:15}}>
       <small>Enlace público:</small><p><a href={url} target="_blank" rel="noreferrer">{url}</a></p>
-      <button className="btn" type="button" onClick={() => navigator.clipboard.writeText(url)}>Copiar enlace</button>
+      <button className="btn" type="button" onClick={() => copyText(url, {title:'Enlace del menú', label:'Enlace', success:'Enlace copiado.'})}>Copiar enlace</button>
       <button className="btn" style={{marginLeft:8}} type="button" onClick={() => window.open(url,'_blank','noopener,noreferrer')}>Vista del cliente</button>
     </div>}
   </div>

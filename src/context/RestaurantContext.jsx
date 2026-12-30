@@ -1,3 +1,4 @@
+import { showMessage } from '../lib/userFeedback.js'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { DEMO_PRODUCTS } from '../data/demoProducts.js'
 import { createInitialDemoState } from '../data/demoState.js'
@@ -179,7 +180,7 @@ function paymentErrorMessage(error) {
     return 'Tu usuario no tiene permiso para registrar este cobro.'
   }
 
-  return message || 'No se pudo registrar el pago en Supabase.'
+  return message || 'No se pudo registrar el pago.'
 }
 
 function normalizeStoredState(raw) {
@@ -680,7 +681,7 @@ export function RestaurantProvider({ children }) {
       applyOperationalOrders(operational.orders, operational.summary)
       return { ok: true, operational }
     } catch (error) {
-      const message = error?.message || 'No se pudieron sincronizar los pedidos con Supabase.'
+      const message = error?.message || 'No se pudieron sincronizar los pedidos.'
       setRemoteError(message)
       return { ok: false, message }
     }
@@ -728,7 +729,7 @@ export function RestaurantProvider({ children }) {
       applyOperationalOrderPatches(operational.orders)
       return { ok: true, orders: operational.orders }
     } catch (error) {
-      const message = error?.message || 'No se pudo actualizar la orden desde Supabase.'
+      const message = error?.message || 'No se pudo actualizar el pedido.'
       setRemoteError(message)
       return { ok: false, message }
     }
@@ -815,7 +816,7 @@ export function RestaurantProvider({ children }) {
       setInventoryAvailability(availability)
       return { ok: true, catalog, availability }
     } catch (error) {
-      setRemoteError(error?.message || 'No se pudo cargar el menú desde Supabase.')
+      setRemoteError(error?.message || 'No se pudo cargar el menú.')
       return { ok: false, message: error?.message || 'No se pudo cargar el menú.' }
     }
   }, [
@@ -928,7 +929,7 @@ export function RestaurantProvider({ children }) {
       return { ok: true, location: structure.location, locations: structure.locations || [] }
     } catch (error) {
       if (epoch !== structureEpoch.current) return { ok: false, cancelled: true }
-      const message = error?.message || 'No se pudieron cargar los datos operativos desde Supabase.'
+      const message = error?.message || 'No se pudieron cargar los datos de la sucursal.'
       setRemoteError(message)
       return { ok: false, message }
     } finally {
@@ -954,7 +955,7 @@ export function RestaurantProvider({ children }) {
     const target = locations.find((location) => String(location.id) === String(locationId))
     if (!target) {
       const result = { ok: false, message: 'No tienes acceso a esa sucursal o ya no está activa.' }
-      window.alert(result.message)
+      showMessage(result.message)
       return result
     }
 
@@ -975,7 +976,7 @@ export function RestaurantProvider({ children }) {
         ok: false,
         message: 'Termina o abandona la toma de pedido actual antes de cambiar de sucursal.',
       }
-      window.alert(result.message)
+      showMessage(result.message)
       return result
     }
 
@@ -989,7 +990,7 @@ export function RestaurantProvider({ children }) {
     setQuickCustomerName('')
     setOrderModeState('table')
     const result = await refreshRemoteData(target.id)
-    if (!result.ok) window.alert(result.message || 'No se pudo cambiar de sucursal.')
+    if (!result.ok) showMessage(result.message || 'No se pudo cambiar de sucursal.')
     return result
   }, [
     activeLocation,
@@ -1255,7 +1256,7 @@ export function RestaurantProvider({ children }) {
         ok: false,
         message: error?.code === '23505'
           ? 'Ya existe un salón o área con ese nombre.'
-          : (error?.message || 'No se pudo guardar el área en Supabase.'),
+          : (error?.message || 'No se pudo guardar el área.'),
       }
     }
   }, [state.zones, updateState, auth.isDesignMode, activeLocation])
@@ -1344,7 +1345,7 @@ export function RestaurantProvider({ children }) {
           ok: false,
           message: error?.code === '23505'
             ? `Ya existe ${cleaned} dentro de ${zone.name}.`
-            : (error?.message || 'No se pudo guardar la mesa en Supabase.'),
+            : (error?.message || 'No se pudo guardar la mesa.'),
         }
       }
     }
@@ -1844,7 +1845,7 @@ export function RestaurantProvider({ children }) {
 
         const orderNumber = Number(created?.order_number)
         if (!Number.isFinite(orderNumber)) {
-          throw new Error('Supabase no devolvió un número de pedido válido.')
+          throw new Error('No se pudo verificar el número del pedido. Actualiza antes de volver a intentarlo.')
         }
 
         setOrderModeState('quick')
@@ -1943,7 +1944,7 @@ export function RestaurantProvider({ children }) {
 
         const orderNumber = Number(created?.order_number)
         if (!Number.isFinite(orderNumber)) {
-          throw new Error('Supabase no devolvió un número de pedido válido.')
+          throw new Error('No se pudo verificar el número del pedido. Actualiza antes de volver a intentarlo.')
         }
 
         setOrderModeState('delivery')
@@ -1959,7 +1960,7 @@ export function RestaurantProvider({ children }) {
 
         return { ok: true, orderId: orderNumber }
       } catch (error) {
-        return { ok: false, message: error?.message || 'No se pudo crear el domicilio en Supabase.' }
+        return { ok: false, message: error?.message || 'No se pudo crear el domicilio.' }
       }
     }
 
@@ -2388,7 +2389,7 @@ export function RestaurantProvider({ children }) {
 
         const orderNumber = Number(result?.order_number)
         if (!Number.isFinite(orderNumber)) {
-          throw new Error('Supabase no devolvió un número de pedido válido.')
+          throw new Error('No se pudo verificar el número del pedido. Actualiza antes de volver a intentarlo.')
         }
 
         setCurrentOrderId(orderNumber)
@@ -2410,7 +2411,7 @@ export function RestaurantProvider({ children }) {
             message: 'Esta mesa fue liberada mientras tomabas el pedido. Ábrela nuevamente antes de enviar productos.',
           }
         }
-        return { ok: false, message: message || 'No se pudo enviar la comanda a Supabase.' }
+        return { ok: false, message: message || 'No se pudo enviar la comanda.' }
       }
     }
 
@@ -3159,7 +3160,7 @@ export function RestaurantProvider({ children }) {
         await refreshOperationalOrdersByIds([order.serverId], activeLocation)
         return { ok: true, reserved: destinationStatus === 'reserved' }
       } catch (error) {
-        return { ok: false, message: error?.message || 'No se pudo mover la cuenta en Supabase.' }
+        return { ok: false, message: error?.message || 'No se pudo mover la cuenta.' }
       }
     }
 
@@ -3203,7 +3204,7 @@ export function RestaurantProvider({ children }) {
         await refreshOperationalOrdersByIds([order.serverId], activeLocation)
         return { ok: true, reserved: status === 'reserved' }
       } catch (error) {
-        return { ok: false, message: error?.message || 'No se pudo unir la mesa en Supabase.' }
+        return { ok: false, message: error?.message || 'No se pudo unir la mesa.' }
       }
     }
 

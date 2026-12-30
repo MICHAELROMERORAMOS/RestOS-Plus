@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback } from '../components/Feedback.jsx'
+import { showMessage, notify } from '../lib/userFeedback.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
@@ -51,7 +54,7 @@ export default function ProductAvailabilityPage() {
     try {
       setPending(await listMyPendingProductUnavailabilityRequests({ restaurantId, locationId }))
     } catch (error) {
-      window.alert(error?.message || 'No se pudieron cargar las solicitudes pendientes.')
+      showMessage(error?.message || 'No se pudieron cargar las solicitudes pendientes.')
     } finally {
       setLoadingPending(false)
     }
@@ -119,7 +122,7 @@ export default function ProductAvailabilityPage() {
     if (!selectedProduct || !restaurantId || !locationId) return
     const cleanReason = reason.trim()
     if (cleanReason.length < 5) {
-      return window.alert('Explica el motivo con al menos 5 caracteres.')
+      return showMessage('Explica el motivo con al menos 5 caracteres.')
     }
 
     setBusy(true)
@@ -138,7 +141,7 @@ export default function ProductAvailabilityPage() {
       setCode('')
       await refreshPending()
     } catch (error) {
-      window.alert(error?.message || 'No se pudo enviar la solicitud.')
+      showMessage(error?.message || 'No se pudo enviar la solicitud.')
     } finally {
       setBusy(false)
     }
@@ -148,7 +151,7 @@ export default function ProductAvailabilityPage() {
     event.preventDefault()
     if (!authorization?.requestId) return
     if (!/^[0-9]{6}$/.test(code.trim())) {
-      return window.alert('Ingresa el código de 6 dígitos.')
+      return showMessage('Ingresa el código de 6 dígitos.')
     }
 
     setBusy(true)
@@ -159,7 +162,7 @@ export default function ProductAvailabilityPage() {
       })
 
       if (!result?.ok) {
-        window.alert(result?.message || 'No se pudo autorizar la indisponibilidad.')
+        showMessage(result?.message || 'No se pudo autorizar la indisponibilidad.')
         if (['EXPIRED', 'TOO_MANY_ATTEMPTS', 'NOT_PENDING'].includes(result?.code)) {
           await refreshPending()
           setSelectedProduct(null)
@@ -177,9 +180,9 @@ export default function ProductAvailabilityPage() {
       setSelectedProduct(null)
       setAuthorization(null)
       setCode('')
-      window.alert('Producto no disponible temporalmente hasta ' + formatUntil(result.unavailableUntil) + '.')
+      notify('Producto no disponible temporalmente hasta ' + formatUntil(result.unavailableUntil) + '.')
     } catch (error) {
-      window.alert(error?.message || 'No se pudo validar el código.')
+      showMessage(error?.message || 'No se pudo validar el código.')
     } finally {
       setBusy(false)
     }
@@ -188,7 +191,7 @@ export default function ProductAvailabilityPage() {
   if (!restaurant.activeLocation) {
     return (
       <section className="view active">
-        <div className="notice warn">Selecciona una sucursal para administrar su disponibilidad operativa.</div>
+        <Feedback tone="warning">Selecciona una sucursal para administrar su disponibilidad operativa.</Feedback>
       </section>
     )
   }
@@ -213,7 +216,7 @@ export default function ProductAvailabilityPage() {
       </div>
 
       {!canRequest && (
-        <div className="notice warn">Tu rol puede consultar el menú, pero no solicitar indisponibilidades temporales.</div>
+        <Feedback tone="warning">Tu rol puede consultar el menú, pero no solicitar indisponibilidades temporales.</Feedback>
       )}
 
       <div className="card section-gap">
@@ -289,7 +292,7 @@ export default function ProductAvailabilityPage() {
       </div>
 
       {selectedProduct && (
-        <div className="modal open" onClick={closeModal}>
+        <ModalFrame className="modal open" onClick={closeModal}>
           <form
             className="modal-card product-availability-modal"
             onSubmit={authorization ? confirmCode : sendRequest}
@@ -326,10 +329,10 @@ export default function ProductAvailabilityPage() {
                   </select>
                 </label>
 
-                <div className="notice">
+                <Feedback tone="info">
                   RestOS+ enviará un código de 6 dígitos a los responsables corporativos autorizados.
                   Sin ese código el producto seguirá disponible.
-                </div>
+                </Feedback>
 
                 <button className="btn primary full" disabled={busy || reason.trim().length < 5}>
                   {busy ? 'Enviando autorización…' : 'Enviar solicitud y código'}
@@ -337,10 +340,10 @@ export default function ProductAvailabilityPage() {
               </>
             ) : (
               <>
-                <div className="notice">
+                <Feedback tone="info">
                   El código fue enviado por correo a los responsables corporativos.
                   {' '}Caduca {authorization.expiresAt ? 'a las ' + formatUntil(authorization.expiresAt) : 'en 10 minutos'}.
-                </div>
+                </Feedback>
 
                 <label>
                   <span>Código de autorización *</span>
@@ -366,7 +369,7 @@ export default function ProductAvailabilityPage() {
               </>
             )}
           </form>
-        </div>
+        </ModalFrame>
       )}
     </section>
   )

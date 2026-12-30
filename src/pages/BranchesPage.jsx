@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback } from '../components/Feedback.jsx'
+import { showMessage, askConfirmation, publicMessage, copyText } from '../lib/userFeedback.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
@@ -185,7 +188,7 @@ export default function BranchesPage() {
   async function save(event) {
     event.preventDefault()
     if (!editing || saving) return
-    if (!editing.name.trim()) return window.alert('Escribe el nombre de la sucursal.')
+    if (!editing.name.trim()) return showMessage('Escribe el nombre de la sucursal.')
 
     setSaving(true)
     try {
@@ -218,7 +221,7 @@ export default function BranchesPage() {
         setCapacityMessage('')
         setCapacityDialog('limit')
       } else {
-        window.alert(message)
+        showMessage(message)
       }
     } finally {
       setSaving(false)
@@ -229,11 +232,10 @@ export default function BranchesPage() {
     if (!canManage) return
 
     const nextActive = !branch.active
-    const confirmed = window.confirm(
+    const confirmed = await askConfirmation(
       nextActive
         ? `¿Activar nuevamente la sucursal “${branch.name}”?`
-        : `¿Desactivar la sucursal “${branch.name}”?\n\nNo se eliminarán ventas, inventario, facturas ni historial. La sucursal dejará de estar disponible para nuevas operaciones.`,
-    )
+        : `¿Desactivar la sucursal “${branch.name}”?\n\nNo se eliminarán ventas, inventario, facturas ni historial. La sucursal dejará de estar disponible para nuevas operaciones.`, { title: 'Cambiar estado de sucursal', confirmLabel: 'Confirmar estado', tone: 'warning' })
     if (!confirmed) return
 
     setSaving(true)
@@ -250,7 +252,7 @@ export default function BranchesPage() {
         setCapacityMessage('')
         setCapacityDialog('limit')
       } else {
-        window.alert(message)
+        showMessage(message)
       }
     } finally {
       setSaving(false)
@@ -260,18 +262,17 @@ export default function BranchesPage() {
   async function rotateJoinCode() {
     if (!canManage || saving || !restaurantId) return
 
-    const confirmed = window.confirm(
-      '¿Generar un nuevo código de empresa?\n\nEl código anterior dejará de servir para nuevas solicitudes de empleados.',
-    )
+    const confirmed = await askConfirmation(
+      '¿Generar un nuevo código de empresa?\n\nEl código anterior dejará de servir para nuevas solicitudes de empleados.', { title: 'Renovar código de empresa', confirmLabel: 'Generar código', tone: 'warning' })
     if (!confirmed) return
 
     setSaving(true)
     try {
       const joinCode = await rotateCompanyJoinCode(restaurantId)
       setCompany((previous) => previous ? { ...previous, joinCode } : previous)
-      window.alert(`Nuevo código de empresa: ${joinCode}`)
+      showMessage(`Nuevo código de empresa: ${joinCode}`, { title: 'Código renovado', tone: 'success' })
     } catch (err) {
-      window.alert(branchError(err))
+      showMessage(branchError(err))
     } finally {
       setSaving(false)
     }
@@ -280,7 +281,7 @@ export default function BranchesPage() {
   if (auth.isDesignMode) {
     return (
       <section className="view active">
-        <div className="hero"><div><h2>Empresa y sucursales</h2><p>Disponible al ingresar con Supabase.</p></div></div>
+        <div className="hero"><div><h2>Empresa y sucursales</h2><p>Inicia sesión con una cuenta autorizada.</p></div></div>
       </section>
     )
   }
@@ -304,7 +305,7 @@ export default function BranchesPage() {
         )}
       </div>
 
-      {error && <div className="notice warn">{error}</div>}
+      {error && <Feedback tone="error">{error}</Feedback>}
       {(branchLimitReached || company?.branchCapacityRequest) && (
         <div className="branch-capacity-banner">
           <div className="branch-capacity-icon">🏢</div>
@@ -373,15 +374,15 @@ export default function BranchesPage() {
             <strong>{company.joinCode}</strong>
             <button
               className="btn"
-              onClick={() => navigator.clipboard?.writeText(company.joinCode)}
+              onClick={() => copyText(company.joinCode, {title:'Código de empresa', label:'Código', success:'Código copiado.'})}
             >
               Copiar
             </button>
           </div>
-          <div className="notice">
+          <Feedback tone="info">
             Este código <b>no da acceso automáticamente</b>. Solo identifica la empresa durante el registro.
             La solicitud seguirá apareciendo en <b>Personal</b> para que el Owner asigne rol y sucursal.
-          </div>
+          </Feedback>
         </div>
       )}
 
@@ -466,13 +467,13 @@ export default function BranchesPage() {
         )}
       </div>
 
-      <div className="notice section-gap">
+      <Feedback tone="info" className="section-gap">
         Los usuarios con acceso a <b>Todas las sucursales</b> reciben automáticamente acceso a nuevas sedes.
         Los usuarios limitados a sucursales específicas deben asignarse desde <b>Personal</b>.
-      </div>
+      </Feedback>
 
       {capacityDialog && (
-        <div className="modal open branch-capacity-modal-backdrop" onClick={() => !capacityBusy && setCapacityDialog(null)}>
+        <ModalFrame className="modal open branch-capacity-modal-backdrop" onClick={() => !capacityBusy && setCapacityDialog(null)}>
           <div className="modal-card branch-capacity-modal" onClick={(event) => event.stopPropagation()}>
             {capacityDialog === 'limit' && (
               <>
@@ -480,7 +481,7 @@ export default function BranchesPage() {
                 <h3>Límite de sucursales alcanzado</h3>
                 <p>
                   La empresa ya utiliza <b>{activeBranches.length} de {allowedBranchCount}</b> sucursales activas.
-                  Puedes solicitar una ampliación. La solicitud se enviará al desarrollador de RestOS+ y,
+                  Puedes solicitar una ampliación. La solicitud se enviará al equipo de RestOS+ y,
                   después de confirmar el pago, el código de activación llegará al correo del administrador principal.
                 </p>
                 <div className="branch-capacity-modal-actions">
@@ -499,7 +500,7 @@ export default function BranchesPage() {
                   <div>
                     <span className="branch-capacity-kicker">AMPLIACIÓN DE CAPACIDAD</span>
                     <h3>Solicitar más sucursales</h3>
-                    <p className="muted">La solicitud llegará directamente al desarrollador de RestOS+.</p>
+                    <p className="muted">La solicitud llegará directamente al equipo de RestOS+.</p>
                   </div>
                   <button type="button" className="btn" disabled={capacityBusy} onClick={() => setCapacityDialog(null)}>×</button>
                 </div>
@@ -514,7 +515,7 @@ export default function BranchesPage() {
                   <div><b>3</b><span>Recibes el código por correo</span></div>
                   <div><b>4</b><span>Activas la nueva capacidad</span></div>
                 </div>
-                {capacityMessage && <div className="notice warn">{capacityMessage}</div>}
+                {capacityMessage && <Feedback tone="warning">{capacityMessage}</Feedback>}
                 <div className="branch-capacity-modal-actions">
                   <button type="button" className="btn" disabled={capacityBusy} onClick={() => setCapacityDialog(null)}>Cancelar</button>
                   <button type="submit" className="btn primary" disabled={capacityBusy}>
@@ -540,7 +541,7 @@ export default function BranchesPage() {
                     onChange={(event) => setActivationCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
                     placeholder="ABCD1234" autoComplete="one-time-code" required />
                 </label>
-                {capacityMessage && <div className="notice warn">{capacityMessage}</div>}
+                {capacityMessage && <Feedback tone="warning">{capacityMessage}</Feedback>}
                 <div className="branch-capacity-modal-actions">
                   <button type="button" className="btn" disabled={capacityBusy} onClick={() => setCapacityDialog(null)}>Cancelar</button>
                   <button type="submit" className="btn primary" disabled={capacityBusy}>
@@ -554,18 +555,18 @@ export default function BranchesPage() {
               <>
                 <div className="branch-capacity-modal-icon success">✓</div>
                 <h3>Proceso actualizado</h3>
-                <p>{capacityMessage}</p>
+                <p>{publicMessage(capacityMessage)}</p>
                 <div className="branch-capacity-modal-actions single">
                   <button className="btn primary" onClick={() => setCapacityDialog(null)}>Entendido</button>
                 </div>
               </>
             )}
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {editing && (
-        <div className="modal open" onClick={() => !saving && setEditing(null)}>
+        <ModalFrame className="modal open" onClick={() => !saving && setEditing(null)}>
           <form className="modal-card branch-form-card" onSubmit={save} onClick={(event) => event.stopPropagation()}>
             <div className="section-title">
               <div>
@@ -606,7 +607,7 @@ export default function BranchesPage() {
               {saving ? 'Guardando…' : editing.id ? 'Guardar cambios' : 'Crear sucursal'}
             </button>
           </form>
-        </div>
+        </ModalFrame>
       )}
     </section>
   )

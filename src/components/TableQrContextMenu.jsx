@@ -1,3 +1,4 @@
+import { Feedback } from '../components/Feedback.jsx'
 import React, { useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import './TableQrContextMenu.css'
@@ -36,7 +37,7 @@ export default function TableQrContextMenu({ table, locationId, position, onClos
         <div><b>{table.name}</b><small>Acceso QR · Código único de 6 dígitos</small></div>
         <button type="button" className="table-qr-close" onClick={onClose} aria-label="Cerrar">×</button>
       </div>
-      {error && <p className="table-qr-error" role="alert">{error}</p>}
+      {error && <Feedback tone="error">{error}</Feedback>}
       <div className="table-qr-order-permission">
         <div>
           <b>Permitir pedidos del cliente por QR</b>

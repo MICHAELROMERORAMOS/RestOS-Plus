@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react'
+import { askConfirmation, notify } from '../lib/userFeedback.js'
+import React, { useMemo, useState } from 'react'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { receivablesByService } from '../lib/cashAccounts.js'
@@ -111,23 +112,13 @@ function Collections({ onNavigate }) {
 }
 
 function DemoTools() {
-  const { resetDemo, state } = useRestaurant()
-  const dialog = useRef(null)
-  return (
-    <details className="dash-demo">
-      <summary>Actividad de la demo</summary>
-      {state.activity.slice(-5).reverse().map((entry, i) => <p key={i}>{entry}</p>)}
-      <button type="button" className="btn" onClick={() => dialog.current.showModal()}>Restablecer demo</button>
-      <dialog ref={dialog} aria-labelledby="dash-reset-title">
-        <h3 id="dash-reset-title">¿Restablecer la demo?</h3>
-        <p>Se borrarán los pedidos y datos de demostración de este navegador.</p>
-        <form method="dialog">
-          <button className="btn" autoFocus>Cancelar</button>
-          <button className="btn primary" onClick={() => resetDemo()}>Restablecer</button>
-        </form>
-      </dialog>
-    </details>
-  )
+  const { resetDemo } = useRestaurant()
+  return <button type="button" className="btn" onClick={async () => {
+    if (await askConfirmation('Se borrarán los pedidos y datos locales de prueba.',{title:'Restablecer datos de prueba',confirmLabel:'Restablecer',tone:'error'})) {
+      resetDemo()
+      notify('Datos de prueba restablecidos.')
+    }
+  }}>Restablecer datos de prueba</button>
 }
 
 export default function DashboardPage({ onNavigate, onOpenTable, onNewOrder }) {
@@ -213,7 +204,7 @@ export default function DashboardPage({ onNavigate, onOpenTable, onNewOrder }) {
           </section>
         )}
       </div>
-      {auth.isDesignMode && <DemoTools />}
+      {import.meta.env.DEV && auth.isDesignMode && <DemoTools />}
     </section>
   )
 }

@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback } from '../components/Feedback.jsx'
+import { showMessage, askConfirmation, notify } from '../lib/userFeedback.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import './OrderPageCompact.css'
 import SplitBillModal from '../components/payments/SplitBillModal.jsx'
@@ -282,7 +285,7 @@ export default function OrderPage({ onNavigate }) {
     return status.conflicts.map((item) => item.nameEs).join(' · ')
   }
 
-  function confirmProductAllergyConflict(product) {
+  async function confirmProductAllergyConflict(product) {
     const status = allergyStatusForProduct(product)
     if (!status.conflicts.length) return true
 
@@ -297,9 +300,8 @@ export default function OrderPage({ onNavigate }) {
       parts.push(`Este producto está registrado como PUEDE CONTENER: ${possible.map((item) => item.nameEs).join(', ')}.`)
     }
 
-    return window.confirm(
-      `🚨 ALERTA DE ALERGIA\n\nEl cliente declaró: ${declaredAllergyLabel || 'alergias registradas'}.\n${parts.join('\n')}\n\n¿Agregar el producto de todas formas?`,
-    )
+    return await askConfirmation(
+      `El cliente declaró: ${declaredAllergyLabel || 'alergias registradas'}.\n${parts.join('\n')}\n\n¿Agregar el producto de todas formas?`, { title: 'Alerta de alergia', confirmLabel: 'Agregar de todas formas', tone: 'error' })
   }
 
   function openAllergySelection() {
@@ -311,9 +313,8 @@ export default function OrderPage({ onNavigate }) {
     const next = normalizeOrderAllergySelection(allergyDraft)
 
     if (orderAllergies.length && !next.length) {
-      const confirmed = window.confirm(
-        'Vas a eliminar todas las alergias declaradas de este pedido. ¿Confirmas que el cliente ya no debe tener esta alerta?',
-      )
+      const confirmed = await askConfirmation(
+        'Vas a eliminar todas las alergias declaradas de este pedido. ¿Confirmas que el cliente ya no debe tener esta alerta?', { title: 'Eliminar alertas de alergia', confirmLabel: 'Eliminar alertas', tone: 'error' })
       if (!confirmed) return
     }
 
@@ -321,7 +322,7 @@ export default function OrderPage({ onNavigate }) {
     try {
       const result = await saveCurrentOrderAllergies(next)
       if (!result?.ok) {
-        window.alert(result?.message || 'No se pudieron guardar las alergias del pedido.')
+        showMessage(result?.message || 'No se pudieron guardar las alergias del pedido.')
         return
       }
 
@@ -335,7 +336,7 @@ export default function OrderPage({ onNavigate }) {
         })
 
         if (conflictingDraft.length) {
-          window.alert(
+          showMessage(
             `⚠ Revisa el pedido: ${conflictingDraft.map((line) => line.name).join(', ')} coincide con una alergia declarada.`,
           )
         }
@@ -345,24 +346,24 @@ export default function OrderPage({ onNavigate }) {
     }
   }
 
-  function addAvailableProduct(product) {
+  async function addAvailableProduct(product) {
     const availability = inventoryStateFor(product.id)
     if (availability.blocked) {
-      window.alert('Este producto no tiene insumos suficientes para preparar otra unidad.')
+      showMessage('Este producto no tiene insumos suficientes para preparar otra unidad.')
       return
     }
-    if (!confirmProductAllergyConflict(product)) return
+    if (!await confirmProductAllergyConflict(product)) return
     addProduct(product)
   }
 
-  function increaseDraftQuantity(line) {
+  async function increaseDraftQuantity(line) {
     const availability = inventoryStateFor(line.productId)
     if (availability.blocked) {
-      window.alert('No quedan insumos suficientes para agregar otra unidad de este producto.')
+      showMessage('No quedan insumos suficientes para agregar otra unidad de este producto.')
       return
     }
     const product = products.find((candidate) => String(candidate.id) === String(line.productId))
-    if (product && !confirmProductAllergyConflict(product)) return
+    if (product && !await confirmProductAllergyConflict(product)) return
     changeDraftQuantity(line.draftId, 1)
   }
 
@@ -709,13 +710,13 @@ export default function OrderPage({ onNavigate }) {
     const normalizedCustomer = quickCustomerName.trim()
 
     if (normalizedPager && normalizedCustomer) {
-      window.alert('Usa un número o el nombre del cliente, no ambos.')
+      showMessage('Usa un número o el nombre del cliente, no ambos.')
       return { ok: false }
     }
 
     if (!normalizedPager && !normalizedCustomer) {
       if (required) {
-        window.alert('Digita un número o el nombre del cliente para continuar.')
+        showMessage('Digita un número o el nombre del cliente para continuar.')
       }
       return { ok: !required }
     }
@@ -728,7 +729,7 @@ export default function OrderPage({ onNavigate }) {
       })
 
       if (!result?.ok) {
-        window.alert(result?.message || 'No se pudo guardar la identificación del pedido.')
+        showMessage(result?.message || 'No se pudo guardar la identificación del pedido.')
         return result
       }
 
@@ -850,17 +851,16 @@ export default function OrderPage({ onNavigate }) {
     }
   }
 
-  function openChargeModal() {
-    if (!canCharge) return window.alert('Tu rol no tiene permiso para cobrar cuentas.')
+  async function openChargeModal() {
+    if (!canCharge) return showMessage('Tu rol no tiene permiso para cobrar cuentas.')
     if (!accountOrders.length) {
-      return window.alert('Primero debes enviar productos a preparación antes de cobrar.')
+      return showMessage('Primero debes enviar productos a preparación antes de cobrar.')
     }
-    if (paymentAccountBalance <= 0.005) return window.alert('Esta cuenta ya está pagada.')
+    if (paymentAccountBalance <= 0.005) return showMessage('Esta cuenta ya está pagada.')
 
     if (draft.length) {
-      const continueAnyway = window.confirm(
-        'Hay productos nuevos SIN ENVIAR. Esos productos todavía no forman parte del saldo a cobrar. ¿Quieres cobrar únicamente lo ya enviado?',
-      )
+      const continueAnyway = await askConfirmation(
+        'Hay productos nuevos SIN ENVIAR. Esos productos todavía no forman parte del saldo a cobrar. ¿Quieres cobrar únicamente lo ya enviado?', { title: 'Productos sin enviar', confirmLabel: 'Cobrar lo enviado', tone: 'warning' })
       if (!continueAnyway) return
     }
 
@@ -870,17 +870,16 @@ export default function OrderPage({ onNavigate }) {
     setShowCharge(true)
   }
 
-  function openSplitModal() {
-    if (!canCharge) return window.alert('Tu rol no tiene permiso para dividir o cobrar cuentas.')
+  async function openSplitModal() {
+    if (!canCharge) return showMessage('Tu rol no tiene permiso para dividir o cobrar cuentas.')
     if (!accountOrders.length) {
-      return window.alert('Primero debes enviar productos a preparación antes de dividir o cobrar la cuenta.')
+      return showMessage('Primero debes enviar productos a preparación antes de dividir o cobrar la cuenta.')
     }
-    if (paymentAccountBalance <= 0.005) return window.alert('Esta cuenta ya está pagada.')
+    if (paymentAccountBalance <= 0.005) return showMessage('Esta cuenta ya está pagada.')
 
     if (draft.length) {
-      const continueAnyway = window.confirm(
-        'Hay productos nuevos SIN ENVIAR. Esos productos todavía no forman parte de la cuenta que vas a dividir. ¿Quieres continuar con lo ya enviado?',
-      )
+      const continueAnyway = await askConfirmation(
+        'Hay productos nuevos SIN ENVIAR. Esos productos todavía no forman parte de la cuenta que vas a dividir. ¿Quieres continuar con lo ya enviado?', { title: 'Productos sin enviar', confirmLabel: 'Dividir lo enviado', tone: 'warning' })
       if (!continueAnyway) return
     }
 
@@ -899,7 +898,7 @@ export default function OrderPage({ onNavigate }) {
       const requests = await listMyKitchenVoidRequests(restaurantId, currentOrder.id)
       setMyVoidRequests(requests)
     } catch (error) {
-      if (!silent) window.alert(error?.message || 'No se pudieron consultar las solicitudes de anulación.')
+      if (!silent) showMessage(error?.message || 'No se pudieron consultar las solicitudes de anulación.')
     }
   }
 
@@ -915,8 +914,8 @@ export default function OrderPage({ onNavigate }) {
 
   function openUnpaidVoidRequest() {
     if (!currentOrder || !tableAccountUnpaid) return
-    if (!canRequestUnpaidVoid) return window.alert('Tu rol no puede solicitar anulaciones a Cocina.')
-    if (!requestableItems.length) return window.alert('No hay productos enviados disponibles para solicitar anulación.')
+    if (!canRequestUnpaidVoid) return showMessage('Tu rol no puede solicitar anulaciones a Cocina.')
+    if (!requestableItems.length) return showMessage('No hay productos enviados disponibles para solicitar anulación.')
 
     setUnpaidVoidSelected({})
     setUnpaidVoidReason('')
@@ -934,12 +933,12 @@ export default function OrderPage({ onNavigate }) {
     if (!currentOrder || !restaurantId) return
 
     if (!tableAccountUnpaid) {
-      return window.alert('La cuenta ya tiene pagos. La anulación debe pasar al flujo de cuenta completa con administrador.')
+      return showMessage('La cuenta ya tiene pagos. La anulación debe pasar al flujo de cuenta completa con administrador.')
     }
 
     const items = requestableItems.filter((item) => unpaidVoidSelected[item.lineId])
-    if (!items.length) return window.alert('Selecciona al menos un producto.')
-    if (unpaidVoidReason.trim().length < 4) return window.alert('Escribe un motivo claro para la solicitud.')
+    if (!items.length) return showMessage('Selecciona al menos un producto.')
+    if (unpaidVoidReason.trim().length < 4) return showMessage('Escribe un motivo claro para la solicitud.')
 
     setUnpaidVoidBusy(true)
     try {
@@ -956,7 +955,7 @@ export default function OrderPage({ onNavigate }) {
       setUnpaidVoidReason('')
       await refreshMyVoidRequests({ silent: true })
     } catch (error) {
-      window.alert(error?.message || 'No se pudo enviar la solicitud a Cocina.')
+      showMessage(error?.message || 'No se pudo enviar la solicitud a Cocina.')
     } finally {
       setUnpaidVoidBusy(false)
     }
@@ -966,11 +965,11 @@ export default function OrderPage({ onNavigate }) {
     if (!tableAccountPartiallyPaid || !tableOrders.length) return
 
     if (!canVoidPartialAccount) {
-      return window.alert('Tu rol no puede solicitar la anulación de una cuenta parcialmente pagada.')
+      return showMessage('Tu rol no puede solicitar la anulación de una cuenta parcialmente pagada.')
     }
 
     if (tableOrders.some((order) => orderHasInvoice(order))) {
-      return window.alert('La cuenta tiene una factura emitida y requiere el flujo fiscal correspondiente.')
+      return showMessage('La cuenta tiene una factura emitida y requiere el flujo fiscal correspondiente.')
     }
 
     setShowAccountVoid(true)
@@ -992,10 +991,10 @@ export default function OrderPage({ onNavigate }) {
   async function requestAccountVoidCode() {
     if (!restaurantId || !accountVoidRef) return
     if (!tableAccountPartiallyPaid) {
-      return window.alert('Esta cuenta ya no está parcialmente pagada.')
+      return showMessage('Esta cuenta ya no está parcialmente pagada.')
     }
     if (accountVoidReason.trim().length < 4) {
-      return window.alert('Escribe un motivo claro para anular la cuenta completa.')
+      return showMessage('Escribe un motivo claro para anular la cuenta completa.')
     }
 
     setAccountVoidBusy(true)
@@ -1012,7 +1011,7 @@ export default function OrderPage({ onNavigate }) {
       setAccountVoidExpiresAt(result.expiresAt || null)
       setAccountVoidCode('')
     } catch (error) {
-      window.alert(error?.message || 'No se pudo enviar el código al administrador.')
+      showMessage(error?.message || 'No se pudo enviar el código al administrador.')
     } finally {
       setAccountVoidBusy(false)
     }
@@ -1023,7 +1022,7 @@ export default function OrderPage({ onNavigate }) {
 
     const code = accountVoidCode.trim()
     if (!/^\d{6}$/.test(code)) {
-      return window.alert('Introduce el código de 6 dígitos enviado al administrador.')
+      return showMessage('Introduce el código de 6 dígitos enviado al administrador.')
     }
 
     setAccountVoidBusy(true)
@@ -1054,7 +1053,7 @@ export default function OrderPage({ onNavigate }) {
       try {
         await sendAccountVoidConfirmation(auditId)
       } catch (error) {
-        emailWarning = `\n\nLa cuenta fue anulada, pero no se pudo enviar el correo de confirmación: ${error?.message || 'error de correo'}`
+        emailWarning = '\n\nLa cuenta fue anulada, pero no se pudo enviar el correo de confirmación.'
       }
 
       setAccountVoidBusy(false)
@@ -1064,39 +1063,38 @@ export default function OrderPage({ onNavigate }) {
       setAccountVoidCode('')
       setAccountVoidExpiresAt(null)
 
-      window.alert(
-        `Cuenta completa anulada. Reembolso pendiente: ${formatMoney(result.refundDue)}.${emailWarning}`,
-      )
+      showMessage(`Cuenta completa anulada. Reembolso pendiente: ${formatMoney(result.refundDue)}.${emailWarning}`, { tone: emailWarning ? 'warning' : 'success', title: 'Cuenta anulada' })
     } catch (error) {
-      window.alert(error?.message || 'El código no pudo validar la anulación de la cuenta.')
+      showMessage(error?.message || 'El código no pudo validar la anulación de la cuenta.')
     } finally {
       setAccountVoidBusy(false)
     }
   }
 
   async function confirmCharge() {
-    if (!canCharge) return window.alert('Tu rol no tiene permiso para cobrar cuentas.')
+    if (!canCharge) return showMessage('Tu rol no tiene permiso para cobrar cuentas.')
 
     const amount = Number(String(chargeAmount).replace(',', '.'))
-    if (!Number.isFinite(amount) || amount <= 0) return window.alert('Introduce un importe válido.')
-    if (amount > paymentAccountBalance + 0.005) return window.alert('El importe supera el saldo pendiente.')
+    if (!Number.isFinite(amount) || amount <= 0) return showMessage('Introduce un importe válido.')
+    if (amount > paymentAccountBalance + 0.005) return showMessage('El importe supera el saldo pendiente.')
 
     const allocations = allocateAccountPayment(amount)
-    if (!allocations.length) return window.alert('No hay saldo pendiente para cobrar.')
+    if (!allocations.length) return showMessage('No hay saldo pendiente para cobrar.')
 
     const customerResult = validateInvoiceCustomer(chargeInvoiceCustomer)
-    if (!customerResult.ok) return window.alert(customerResult.message)
+    if (!customerResult.ok) return showMessage(customerResult.message)
 
     setChargeBusy(true)
     try {
       const courierResult = await ensureDeliveryCourierAssigned()
-      if (!courierResult.ok) return window.alert(courierResult.message)
+      if (!courierResult.ok) return showMessage(courierResult.message)
 
       const result = await recordPayments(allocations, chargeMethod, customerResult.customer)
-      if (!result.ok) return window.alert(result.message)
+      if (!result.ok) return showMessage(result.message)
 
       setShowCharge(false)
       setChargeAmount('')
+      notify('Pago registrado.')
     } finally {
       setChargeBusy(false)
     }
@@ -1115,19 +1113,19 @@ export default function OrderPage({ onNavigate }) {
         .map(({ line, status }) => `• ${line.name}: ${status.level === 'contains' ? 'CONTIENE' : 'PUEDE CONTENER'} ${conflictNames(status)}`)
         .join('\n')
 
-      const confirmed = window.confirm(
-        `🚨 CONFIRMACIÓN DE ALERGIA ANTES DE COCINA\n\nEl cliente declaró: ${declaredAllergyLabel}.\n\n${summary}\n\nSi continúas, Cocina recibirá el pedido con una alerta visible. ¿Enviar de todas formas?`,
-      )
+      const confirmed = await askConfirmation(
+        `El cliente declaró: ${declaredAllergyLabel}.\n\n${summary}\n\nSi continúas, Cocina recibirá el pedido con una alerta visible. ¿Enviar de todas formas?`, { title: 'Alerta de alergia antes de cocina', confirmLabel: 'Enviar de todas formas', tone: 'error' })
       if (!confirmed) return
     }
 
     const result = await sendDraft({ prepaid: false })
-    if (!result.ok) window.alert(result.message)
+    if (!result.ok) showMessage(result.message)
+    else notify('Pedido enviado a preparación.')
   }
 
   function openTableSelector(action) {
-    if (!currentTableId) return window.alert('Selecciona primero una mesa de origen.')
-    if (action === 'join' && !currentOrder) return window.alert('Abre primero una cuenta antes de unir otra mesa.')
+    if (!currentTableId) return showMessage('Selecciona primero una mesa de origen.')
+    if (action === 'join' && !currentOrder) return showMessage('Abre primero una cuenta antes de unir otra mesa.')
     setTableAction(action)
     setTargetZoneId('')
     setTargetTableId('')
@@ -1140,13 +1138,13 @@ export default function OrderPage({ onNavigate }) {
   }
 
   async function confirmTableAction() {
-    if (!targetZoneId || !targetTableId) return window.alert('Selecciona el área y la mesa destino.')
+    if (!targetZoneId || !targetTableId) return showMessage('Selecciona el área y la mesa destino.')
     const status = getTableTransferStatus(targetTableId)
-    if (status === 'occupied') return window.alert('Esa mesa está ocupada y no puede seleccionarse.')
-    if (status === 'unavailable') return window.alert('Esa mesa no está disponible.')
+    if (status === 'occupied') return showMessage('Esa mesa está ocupada y no puede seleccionarse.')
+    if (status === 'unavailable') return showMessage('Esa mesa no está disponible.')
 
     if (status === 'reserved') {
-      const accepted = window.confirm('La mesa seleccionada está RESERVADA. ¿Quieres usarla de todas formas?')
+      const accepted = await askConfirmation('La mesa seleccionada está RESERVADA. ¿Quieres usarla de todas formas?', { title: 'Mesa reservada', confirmLabel: 'Usar mesa', tone: 'warning' })
       if (!accepted) return
     }
 
@@ -1154,14 +1152,14 @@ export default function OrderPage({ onNavigate }) {
       ? await joinTable(targetTableId)
       : await transferCurrentTable(targetTableId)
 
-    if (!result.ok) return window.alert(result.message)
+    if (!result.ok) return showMessage(result.message)
     closeTableSelector()
   }
 
   return (
     <section className="view active order-view">
       {showQuickIdentitySetup && orderMode === 'quick' && currentOrder && (
-        <div className="modal open quick-identity-setup-modal">
+        <ModalFrame className="modal open quick-identity-setup-modal">
           <div className="modal-card quick-identity-setup-card">
             <div className="quick-identity-title">
               <h3>Identificación del pedido</h3>
@@ -1203,7 +1201,7 @@ export default function OrderPage({ onNavigate }) {
               </button>
             </div>
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       <div className="order-layout order-workspace">
@@ -1381,7 +1379,7 @@ export default function OrderPage({ onNavigate }) {
                   {roundStatus(round) === 'LISTA' && (
                     <button className="btn" onClick={async () => {
                       const result = await markRoundDelivered(currentOrder.id, round.id)
-                      if (result?.ok === false) window.alert(result.message)
+                      if (result?.ok === false) showMessage(result.message)
                     }}>
                       ✓ Marcar comanda entregada
                     </button>
@@ -1444,9 +1442,9 @@ export default function OrderPage({ onNavigate }) {
               ) : <div className="empty-inline">No hay productos nuevos por enviar</div>}
 
               {draftInventoryBlocked && (
-                <div className="notice warn inventory-draft-warning">
+                <Feedback tone="warning" className="inventory-draft-warning">
                   El inventario cambió y ya no alcanza para todos los productos sin enviar. Reduce las cantidades antes de enviar a preparación.
-                </div>
+                </Feedback>
               )}
             </div>
 
@@ -1496,7 +1494,7 @@ export default function OrderPage({ onNavigate }) {
       </div>
 
       {showDeliveryDetails && orderMode === 'delivery' && deliveryInfo && (
-        <div className="modal open delivery-details-modal" onClick={() => setShowDeliveryDetails(false)}>
+        <ModalFrame className="modal open delivery-details-modal" onClick={() => setShowDeliveryDetails(false)}>
           <div className="modal-card delivery-details-card" onClick={(event) => event.stopPropagation()}>
             <div className="section-title">
               <div>
@@ -1534,11 +1532,11 @@ export default function OrderPage({ onNavigate }) {
               )}
             </div>
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {showUnpaidVoidRequest && currentOrder && (
-        <div className="modal open controlled-void-modal" onClick={() => !unpaidVoidBusy && setShowUnpaidVoidRequest(false)}>
+        <ModalFrame className="modal open controlled-void-modal" onClick={() => !unpaidVoidBusy && setShowUnpaidVoidRequest(false)}>
           <div className="modal-card controlled-void-card" onClick={(event) => event.stopPropagation()}>
             <div className="section-title">
               <div>
@@ -1573,19 +1571,19 @@ export default function OrderPage({ onNavigate }) {
               />
             </label>
 
-            <div className="notice">
+            <Feedback tone="info">
               Cocina verá la mesa/orden, los productos seleccionados, quién solicita la anulación y el motivo.
-            </div>
+            </Feedback>
 
             <button className="btn primary full" disabled={unpaidVoidBusy} onClick={submitUnpaidVoidRequest}>
               {unpaidVoidBusy ? 'Enviando solicitud…' : 'Enviar solicitud a Cocina'}
             </button>
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {showAccountVoid && (
-        <div className="modal open controlled-void-modal" onClick={closeAccountVoid}>
+        <ModalFrame className="modal open controlled-void-modal" onClick={closeAccountVoid}>
           <div className="modal-card controlled-void-card" onClick={(event) => event.stopPropagation()}>
             <div className="section-title">
               <div>
@@ -1623,19 +1621,19 @@ export default function OrderPage({ onNavigate }) {
 
             {!accountVoidRequestId ? (
               <>
-                <div className="notice warn">
+                <Feedback tone="warning">
                   Se enviará un código de 6 dígitos al Owner / Super Admin. El código autoriza la anulación de la cuenta completa y caduca en 10 minutos.
-                </div>
+                </Feedback>
                 <button className="btn primary full" disabled={accountVoidBusy} onClick={requestAccountVoidCode}>
                   {accountVoidBusy ? 'Enviando código…' : 'Enviar código al administrador'}
                 </button>
               </>
             ) : (
               <>
-                <div className="notice">
+                <Feedback tone="info">
                   Código enviado.
                   {accountVoidExpiresAt ? ` Válido hasta ${new Date(accountVoidExpiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : ''}
-                </div>
+                </Feedback>
 
                 <label className="void-code-field">
                   <span>Código de autorización</span>
@@ -1649,9 +1647,9 @@ export default function OrderPage({ onNavigate }) {
                   />
                 </label>
 
-                <div className="notice warn">
+                <Feedback tone="warning">
                   Al validar se anularán todos los productos de la cuenta. El importe ya pagado quedará como <b>Reembolso pendiente</b> y el administrador recibirá un correo de confirmación con el detalle.
-                </div>
+                </Feedback>
 
                 <button className="btn primary full" disabled={accountVoidBusy || accountVoidCode.length !== 6} onClick={confirmAccountVoidCode}>
                   {accountVoidBusy ? 'Validando…' : 'Validar código y anular cuenta'}
@@ -1659,11 +1657,11 @@ export default function OrderPage({ onNavigate }) {
               </>
             )}
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {showCharge && (
-        <div className="modal open payment-checkout-modal" onClick={() => !chargeBusy && setShowCharge(false)}>
+        <ModalFrame className="modal open payment-checkout-modal" onClick={() => !chargeBusy && setShowCharge(false)}>
           <div className="modal-card order-payment-modal payment-checkout-card" onClick={(event) => event.stopPropagation()}>
             <div className="payment-checkout-header">
               <div>
@@ -1681,9 +1679,9 @@ export default function OrderPage({ onNavigate }) {
             </div>
 
             {draft.length > 0 && (
-              <div className="notice warn">
+              <Feedback tone="warning">
                 Hay productos sin enviar por {formatMoney(draftTotal)}. No forman parte del cobro hasta enviarlos a preparación.
-              </div>
+              </Feedback>
             )}
 
             <div className="payment-checkout-section">
@@ -1777,7 +1775,7 @@ export default function OrderPage({ onNavigate }) {
               </button>
             </div>
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {showSplit && accountOrders.length > 0 && (
@@ -1809,7 +1807,7 @@ export default function OrderPage({ onNavigate }) {
       )}
 
       {showAllergyModal && (
-        <div className="modal open order-allergy-modal" onClick={() => !allergySaving && setShowAllergyModal(false)}>
+        <ModalFrame className="modal open order-allergy-modal" onClick={() => !allergySaving && setShowAllergyModal(false)}>
           <div className="modal-card order-allergy-modal-card" onClick={(event) => event.stopPropagation()}>
             <div className="section-title order-allergy-modal-head">
               <div>
@@ -1844,22 +1842,22 @@ export default function OrderPage({ onNavigate }) {
               </button>
             </div>
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {noteLine && (
-        <div className="modal open">
+        <ModalFrame className="modal open">
           <div className="modal-card">
             <div className="section-title"><h3>Nota / modificadores</h3><button className="btn" onClick={() => setNoteLine(null)}>×</button></div>
             <p className="muted">Ej.: sin cebolla, término medio, extra queso.</p>
             <textarea value={noteText} onChange={(event) => setNoteText(event.target.value)} />
             <button className="btn primary full" onClick={() => { updateDraftNote(noteLine.draftId, noteText); setNoteLine(null) }}>Guardar nota</button>
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {tableAction && (
-        <div className="modal open">
+        <ModalFrame className="modal open">
           <div className="modal-card">
             <div className="section-title">
               <div><h3>{tableAction === 'join' ? 'Unir otra mesa' : 'Cambiar de mesa'}</h3><p className="muted">Origen: {currentTableLabel}</p></div>
@@ -1888,10 +1886,10 @@ export default function OrderPage({ onNavigate }) {
             </div>
 
             {targetZoneId && !targetTables.length && <div className="empty-inline">No hay otras mesas activas en esta área.</div>}
-            <div className="notice">🟢 Libre: seleccionable · 🟡 Reservada: seleccionable con confirmación · 🔴 Ocupada: visible pero bloqueada</div>
+            <Feedback tone="info">🟢 Libre: seleccionable · 🟡 Reservada: seleccionable con confirmación · 🔴 Ocupada: visible pero bloqueada</Feedback>
             <button className="btn primary full" disabled={!targetTableId} onClick={confirmTableAction}>{tableAction === 'join' ? 'Unir mesa seleccionada' : 'Confirmar cambio de mesa'}</button>
           </div>
-        </div>
+        </ModalFrame>
       )}
     </section>
   )

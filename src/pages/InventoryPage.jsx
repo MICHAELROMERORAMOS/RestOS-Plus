@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback } from '../components/Feedback.jsx'
+import { showMessage, askConfirmation, notify } from '../lib/userFeedback.js'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
@@ -209,7 +212,7 @@ export default function InventoryPage() {
 
   function openRecipe(product) {
     if (product.inventoryMode === 'direct') {
-      window.alert('Este producto descuenta directamente su propio stock. Edítalo desde Productos.')
+      showMessage('Este producto descuenta directamente su propio stock. Edítalo desde Productos.')
       return
     }
     const currentLines = recipesByProduct.get(product.id) || []
@@ -228,12 +231,12 @@ export default function InventoryPage() {
     const maxStock = itemForm.maxStock === '' ? null : numberValue(itemForm.maxStock)
     const openingStock = numberValue(itemForm.openingStock || 0)
 
-    if (!itemForm.name.trim()) return window.alert('Escribe el nombre del insumo.')
+    if (!itemForm.name.trim()) return showMessage('Escribe el nombre del insumo.')
     if (![averageCost, minStock, openingStock].every((value) => Number.isFinite(value) && value >= 0)) {
-      return window.alert('Revisa el costo, el stock mínimo y la existencia inicial.')
+      return showMessage('Revisa el costo, el stock mínimo y la existencia inicial.')
     }
     if (maxStock != null && (!Number.isFinite(maxStock) || maxStock < minStock)) {
-      return window.alert('El stock máximo no puede ser menor que el stock mínimo.')
+      return showMessage('El stock máximo no puede ser menor que el stock mínimo.')
     }
 
     setSaving(true)
@@ -252,9 +255,10 @@ export default function InventoryPage() {
         openingStock,
       })
       setShowItem(false)
+      notify('Insumo guardado.')
       await load()
     } catch (saveError) {
-      window.alert(inventoryError(saveError, 'No se pudo guardar el insumo.'))
+      showMessage(inventoryError(saveError, 'No se pudo guardar el insumo.'))
     } finally {
       setSaving(false)
     }
@@ -265,14 +269,14 @@ export default function InventoryPage() {
     const quantity = numberValue(movementForm.quantity)
     const unitCost = movementForm.unitCost === '' ? null : numberValue(movementForm.unitCost)
 
-    if (!movementForm.inventoryItemId) return window.alert('Selecciona un insumo.')
-    if (!Number.isFinite(quantity) || quantity === 0) return window.alert('Escribe una cantidad diferente de cero.')
+    if (!movementForm.inventoryItemId) return showMessage('Selecciona un insumo.')
+    if (!Number.isFinite(quantity) || quantity === 0) return showMessage('Escribe una cantidad diferente de cero.')
     if (movementForm.movementType !== 'adjustment' && quantity < 0) {
-      return window.alert('Para entradas o desperdicios escribe una cantidad positiva; el sistema aplicará el signo correcto.')
+      return showMessage('Para entradas o desperdicios escribe una cantidad positiva; el sistema aplicará el signo correcto.')
     }
-    if (unitCost != null && (!Number.isFinite(unitCost) || unitCost < 0)) return window.alert('Escribe un costo válido.')
+    if (unitCost != null && (!Number.isFinite(unitCost) || unitCost < 0)) return showMessage('Escribe un costo válido.')
     if (['waste', 'adjustment'].includes(movementForm.movementType) && !movementForm.note.trim()) {
-      return window.alert('Escribe el motivo del movimiento.')
+      return showMessage('Escribe el motivo del movimiento.')
     }
 
     setSaving(true)
@@ -287,9 +291,10 @@ export default function InventoryPage() {
         note: movementForm.note,
       })
       setShowMovement(false)
+      notify('Movimiento registrado.')
       await load()
     } catch (saveError) {
-      window.alert(inventoryError(saveError, 'No se pudo registrar el movimiento.'))
+      showMessage(inventoryError(saveError, 'No se pudo registrar el movimiento.'))
     } finally {
       setSaving(false)
     }
@@ -310,19 +315,20 @@ export default function InventoryPage() {
         quantityRequired: numberValue(line.quantityRequired),
       }))
 
-    if (!recipeProductId) return window.alert('Selecciona un producto.')
+    if (!recipeProductId) return showMessage('Selecciona un producto.')
     if (lines.some((line) => !line.inventoryItemId || !Number.isFinite(line.quantityRequired) || line.quantityRequired <= 0)) {
-      return window.alert('Cada línea debe tener un insumo y una cantidad mayor que cero.')
+      return showMessage('Cada línea debe tener un insumo y una cantidad mayor que cero.')
     }
-    if (!lines.length && !window.confirm('La receta quedará vacía y este producto no descontará inventario. ¿Continuar?')) return
+    if (!lines.length && !await askConfirmation('La receta quedará vacía y este producto no descontará inventario. ¿Continuar?', { title: 'Vaciar receta', confirmLabel: 'Vaciar receta', tone: 'warning' })) return
 
     setSaving(true)
     try {
       await saveProductRecipe({ restaurantId, locationId, productId: recipeProductId, lines })
       setShowRecipe(false)
+      notify('Receta guardada.')
       await Promise.all([load(), refreshMenu()])
     } catch (saveError) {
-      window.alert(inventoryError(saveError, 'No se pudo guardar la receta.'))
+      showMessage(inventoryError(saveError, 'No se pudo guardar la receta.'))
     } finally {
       setSaving(false)
     }
@@ -351,8 +357,8 @@ export default function InventoryPage() {
         )}
       </div>
 
-      {!activeLocation && <div className="notice warn">Selecciona una sucursal activa para administrar el inventario.</div>}
-      {error && <div className="notice warn">{error}</div>}
+      {!activeLocation && <Feedback tone="warning">Selecciona una sucursal activa para administrar el inventario.</Feedback>}
+      {error && <Feedback tone="error">{error}</Feedback>}
 
       <div className="grid stats inventory-stats">
         <div className="card stat"><span className="label">Insumos activos</span><strong>{activeItems.length}</strong><small>{workspace.items.length} registrados</small></div>
@@ -412,7 +418,7 @@ export default function InventoryPage() {
             <div><h3>Recetas y costo aproximado</h3><p className="muted">Define cuánto consume una venta de cada producto usando la unidad base de cada insumo.</p></div>
           </div>
 
-          {!activeItems.length ? <div className="notice warn">Primero registra al menos un insumo para crear recetas.</div> : null}
+          {!activeItems.length ? <Feedback tone="warning">Primero registra al menos un insumo para crear recetas.</Feedback> : null}
           <div className="recipe-product-grid">
             {products.filter((product) => product.active).map((product) => {
               const lines = recipesByProduct.get(product.id) || []
@@ -489,7 +495,7 @@ export default function InventoryPage() {
       )}
 
       {showItem && (
-        <div className="modal open inventory-modal" onClick={() => !saving && setShowItem(false)}>
+        <ModalFrame className="modal open inventory-modal" onClick={() => !saving && setShowItem(false)}>
           <form className="modal-card inventory-form-card" onSubmit={submitItem} onClick={(event) => event.stopPropagation()}>
             <div className="section-title"><div><h3>{itemForm.id ? 'Editar insumo' : 'Nuevo insumo'}</h3><p className="muted">La unidad base se usará también en las recetas.</p></div><button type="button" className="btn" disabled={saving} onClick={() => setShowItem(false)}>×</button></div>
             <div className="inventory-form-grid">
@@ -504,11 +510,11 @@ export default function InventoryPage() {
             </div>
             <button className="btn primary full" disabled={saving}>{saving ? 'Guardando…' : 'Guardar insumo'}</button>
           </form>
-        </div>
+        </ModalFrame>
       )}
 
       {showMovement && (
-        <div className="modal open inventory-modal" onClick={() => !saving && setShowMovement(false)}>
+        <ModalFrame className="modal open inventory-modal" onClick={() => !saving && setShowMovement(false)}>
           <form className="modal-card inventory-form-card" onSubmit={submitMovement} onClick={(event) => event.stopPropagation()}>
             <div className="section-title"><div><h3>Registrar movimiento</h3><p className="muted">Entradas, desperdicios y correcciones de inventario.</p></div><button type="button" className="btn" disabled={saving} onClick={() => setShowMovement(false)}>×</button></div>
             <div className="inventory-form-grid">
@@ -521,11 +527,11 @@ export default function InventoryPage() {
             {selectedMovementItem && <div className="inventory-current-stock"><span>Existencia actual</span><b>{quantityText(selectedMovementItem.stock, selectedMovementItem.unit)}</b></div>}
             <button className="btn primary full" disabled={saving}>{saving ? 'Registrando…' : 'Registrar movimiento'}</button>
           </form>
-        </div>
+        </ModalFrame>
       )}
 
       {showRecipe && selectedRecipeProduct && (
-        <div className="modal open inventory-modal" onClick={() => !saving && setShowRecipe(false)}>
+        <ModalFrame className="modal open inventory-modal" onClick={() => !saving && setShowRecipe(false)}>
           <form className="modal-card recipe-form-card" onSubmit={submitRecipe} onClick={(event) => event.stopPropagation()}>
             <div className="section-title"><div><h3>Receta · {selectedRecipeProduct.name}</h3><p className="muted">Cantidad consumida al vender una unidad de este producto.</p></div><button type="button" className="btn" disabled={saving} onClick={() => setShowRecipe(false)}>×</button></div>
             <div className="recipe-form-summary"><div><span>Precio de venta</span><b>{formatMoney(selectedRecipeProduct.price)}</b></div><div><span>Costo estimado</span><b>{formatMoney(draftRecipeCost)}</b></div><div><span>Margen aproximado</span><b>{formatMoney(Number(selectedRecipeProduct.price || 0) - draftRecipeCost)}</b></div></div>
@@ -546,7 +552,7 @@ export default function InventoryPage() {
             </div>
             <button className="btn primary full" disabled={saving}>{saving ? 'Guardando receta…' : 'Guardar receta'}</button>
           </form>
-        </div>
+        </ModalFrame>
       )}
     </section>
   )

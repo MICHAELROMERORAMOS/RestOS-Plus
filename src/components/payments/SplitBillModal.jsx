@@ -1,3 +1,6 @@
+import ModalFrame from '../../components/ModalFrame.jsx'
+import { Feedback } from '../../components/Feedback.jsx'
+import { showMessage } from '../../lib/userFeedback.js'
 import React, { useMemo, useState } from 'react'
 import { useRestaurant, orderBalance, orderPaidTotal, orderTotal } from '../../context/RestaurantContext.jsx'
 import InvoiceCustomerFields, {
@@ -104,23 +107,23 @@ export default function SplitBillModal({
 
   async function performPayment(allocations, onSuccess) {
     const amount = allocations.reduce((sum, allocation) => sum + Number(allocation.amount || 0), 0)
-    if (amount <= 0.005) return window.alert('No hay importe pendiente para cobrar.')
+    if (amount <= 0.005) return showMessage('No hay importe pendiente para cobrar.')
 
     const customerResult = validateInvoiceCustomer(invoiceCustomer)
-    if (!customerResult.ok) return window.alert(customerResult.message)
+    if (!customerResult.ok) return showMessage(customerResult.message)
 
     setBusy(true)
     try {
       if (beforePayment) {
         const gate = await beforePayment()
         if (!gate?.ok) {
-          window.alert(gate?.message || 'Falta completar la información requerida antes de cobrar.')
+          showMessage(gate?.message || 'Falta completar la información requerida antes de cobrar.')
           return
         }
       }
 
       const result = await recordPayments(allocations, paymentMethod, customerResult.customer)
-      if (!result.ok) return window.alert(result.message)
+      if (!result.ok) return showMessage(result.message)
 
       const invoices = Array.isArray(result.invoices) ? result.invoices : []
       setLastInvoices(invoices)
@@ -128,7 +131,7 @@ export default function SplitBillModal({
       try {
         await onAccountPaid?.(allocations, invoices)
       } catch (error) {
-        window.alert(`El pago se registró, pero no se pudo completar una acción posterior: ${error?.message || 'error inesperado'}.`)
+        showMessage('El pago se registró, pero no se pudo completar una acción posterior. Revisa la cuenta antes de intentar otro cobro.')
       }
 
       onSuccess?.(result)
@@ -192,13 +195,13 @@ export default function SplitBillModal({
   }, [productLines, selected])
 
   function chargeSelectedProducts() {
-    if (selectedProductData.total <= 0.005) return window.alert('Selecciona al menos un producto.')
+    if (selectedProductData.total <= 0.005) return showMessage('Selecciona al menos un producto.')
     if (selectedProductData.total > balance + 0.005) {
-      return window.alert('Los productos seleccionados superan el saldo pendiente de la mesa.')
+      return showMessage('Los productos seleccionados superan el saldo pendiente de la mesa.')
     }
 
     const allocations = allocateSelectedProducts(selectedProductData.itemAllocations)
-    if (!allocations.length) return window.alert('No hay productos pendientes para cobrar.')
+    if (!allocations.length) return showMessage('No hay productos pendientes para cobrar.')
 
     performPayment(
       allocations,
@@ -209,7 +212,7 @@ export default function SplitBillModal({
   if (balance <= 0.005) return null
 
   return (
-    <div className="modal open split-bill-modal" onClick={() => !busy && onClose()}>
+    <ModalFrame className="modal open split-bill-modal" onClick={() => !busy && onClose()}>
       <div className="modal-card split-bill-card split-bill-professional" onClick={(event) => event.stopPropagation()}>
         <div className="payment-checkout-header">
           <div>
@@ -227,10 +230,10 @@ export default function SplitBillModal({
         </div>
 
         {lastInvoices.length > 0 && (
-          <div className="notice ok split-payment-success">
+          <Feedback tone="success" className="split-payment-success">
             ✓ Factura{lastInvoices.length === 1 ? '' : 's'} generada{lastInvoices.length === 1 ? '' : 's'}: {' '}
             <b>{lastInvoices.map((invoice) => invoice.invoiceNumber).filter(Boolean).join(' · ')}</b>
-          </div>
+          </Feedback>
         )}
 
         {mode === 'choose' && (
@@ -390,6 +393,6 @@ export default function SplitBillModal({
           </div>
         )}
       </div>
-    </div>
+    </ModalFrame>
   )
 }

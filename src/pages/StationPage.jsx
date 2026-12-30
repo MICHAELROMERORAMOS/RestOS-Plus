@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback, FeedbackIcon } from '../components/Feedback.jsx'
+import { showMessage, askText, askConfirmation } from '../lib/userFeedback.js'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
@@ -227,7 +230,7 @@ export default function StationPage({ station }) {
 
     const ready = await ensureAudioReady()
     if (!ready) {
-      window.alert('El navegador bloqueó el audio. Haz clic de nuevo en “Activar sonido” después de interactuar con la página.')
+      showMessage('El navegador bloqueó el audio. Haz clic de nuevo en “Activar sonido” después de interactuar con la página.')
       return
     }
 
@@ -306,7 +309,7 @@ export default function StationPage({ station }) {
       const data = await listPendingKitchenVoidRequests(restaurantId)
       setVoidRequests(data)
     } catch (error) {
-      if (!silent) window.alert(error?.message || 'No se pudieron cargar las solicitudes de anulación.')
+      if (!silent) showMessage(error?.message || 'No se pudieron cargar las solicitudes de anulación.')
     } finally {
       if (!silent) setRequestsLoading(false)
     }
@@ -324,13 +327,12 @@ export default function StationPage({ station }) {
 
     let note = ''
     if (decision === 'rejected') {
-      const input = window.prompt('Motivo del rechazo (opcional):', '')
+      const input = await askText('Puedes indicar por qué se rechaza la solicitud.', '', { title: 'Rechazar anulación', inputLabel: 'Motivo (opcional)', confirmLabel: 'Rechazar', tone: 'error' })
       if (input === null) return
       note = input.trim()
     } else {
-      const confirmed = window.confirm(
-        `¿Aprobar la anulación solicitada para ${request.table_label || visibleOrderRef(request.order_ref)}?`,
-      )
+      const confirmed = await askConfirmation(
+        `¿Aprobar la anulación solicitada para ${request.table_label || visibleOrderRef(request.order_ref)}?`, { title: 'Aprobar anulación', confirmLabel: 'Aprobar anulación', tone: 'warning' })
       if (!confirmed) return
     }
 
@@ -347,7 +349,7 @@ export default function StationPage({ station }) {
         ])
       }
     } catch (error) {
-      window.alert(error?.message || 'No se pudo registrar la decisión de Cocina.')
+      showMessage(error?.message || 'No se pudo registrar la decisión de Cocina.')
     } finally {
       setReviewingId(null)
     }
@@ -473,9 +475,9 @@ export default function StationPage({ station }) {
   return (
     <section className={`view active station-view ${station === 'bar' ? 'bar-station' : 'kitchen-station'}`}>
       {stationConfig?.outputMode === 'printer' && (
-        <div className="notice warn station-printer-fallback">
+        <Feedback tone="warning" className="station-printer-fallback">
           🖨️ Esta estación está configurada en modo <b>Impresora</b>. La pantalla permanece disponible como respaldo hasta vincular la impresora física.
-        </div>
+        </Feedback>
       )}
 
       <div className="hero station-hero">
@@ -624,7 +626,7 @@ export default function StationPage({ station }) {
                         title="Marcar solo este producto como listo"
                         onClick={async () => {
                           const result = await markOrderItemReady(order.id, item.lineId)
-                          if (result?.ok === false) window.alert(result.message)
+                          if (result?.ok === false) showMessage(result.message)
                         }}
                       >
                         ✓ Listo
@@ -644,7 +646,7 @@ export default function StationPage({ station }) {
                 className={`btn kds-action ${status === 'preparing' ? 'primary' : ''}`}
                 onClick={async () => {
                   const result = await advanceStationRound(order.id, round.id, station)
-                  if (result?.ok === false) window.alert(result.message)
+                  if (result?.ok === false) showMessage(result.message)
                 }}
               >
                 {status === 'new' ? `${icon} Empezar preparación` : '✓ Marcar productos listos'}
@@ -663,22 +665,14 @@ export default function StationPage({ station }) {
       </div>
 
       {dispatchAllTarget && (
-        <div className="modal open kds-dispatch-modal" onClick={closeDispatchAllModal}>
-          <div className="modal-card kds-dispatch-card" onClick={(event) => event.stopPropagation()}>
-            <div className="section-title kds-dispatch-head">
-              <div>
-                <span className="kds-dispatch-kicker">ENTREGA COMPLETA · MESA</span>
-                <h3>Todo está listo para entregar</h3>
-                <p>{dispatchAllTarget.orderLabel}</p>
-              </div>
-              <button
-                className="btn kds-dispatch-close"
-                disabled={dispatchAllBusy}
-                onClick={closeDispatchAllModal}
-              >
-                ×
-              </button>
+        <ModalFrame className="modal open kds-dispatch-modal" onClick={closeDispatchAllModal}>
+          <div className="modal-card kds-dispatch-card feedback-confirm-panel" data-tone="info" onClick={(event) => event.stopPropagation()}>
+            <div className="feedback-header">
+              <FeedbackIcon tone="info"/>
+              <h2>Todo está listo para entregar</h2>
+              <button type="button" className="feedback-close" aria-label="Cerrar" disabled={dispatchAllBusy} onClick={closeDispatchAllModal}>×</button>
             </div>
+            <strong>{dispatchAllTarget.orderLabel}</strong>
 
             <div className="kds-dispatch-all-summary">
               <strong>
@@ -715,32 +709,30 @@ export default function StationPage({ station }) {
             </div>
 
             {dispatchAllError && (
-              <div className="notice warn kds-dispatch-error">{dispatchAllError}</div>
+              <Feedback tone="error" className="kds-dispatch-error">{dispatchAllError}</Feedback>
             )}
 
-            <div className="kds-dispatch-actions">
-              <button className="btn" disabled={dispatchAllBusy} onClick={closeDispatchAllModal}>
+            <div className="feedback-actions">
+              <button className="feedback-btn secondary" data-modal-autofocus disabled={dispatchAllBusy} onClick={closeDispatchAllModal}>
                 Cancelar
               </button>
-              <button className="btn primary" disabled={dispatchAllBusy} onClick={confirmDispatchAll}>
-                {dispatchAllBusy ? 'Entregando…' : '✓ Confirmar entrega completa'}
+              <button className="feedback-btn primary" disabled={dispatchAllBusy} onClick={confirmDispatchAll}>
+                {dispatchAllBusy ? 'Entregando…' : 'Confirmar entrega completa'}
               </button>
             </div>
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {dispatchTarget && (
-        <div className="modal open kds-dispatch-modal" onClick={closeDispatchModal}>
-          <div className="modal-card kds-dispatch-card" onClick={(event) => event.stopPropagation()}>
-            <div className="section-title kds-dispatch-head">
-              <div>
-                <span className="kds-dispatch-kicker">ENTREGA PARCIAL · MESA</span>
-                <h3>¿Cuántas unidades vas a entregar?</h3>
-                <p>{dispatchTarget.orderLabel}</p>
-              </div>
-              <button className="btn kds-dispatch-close" disabled={dispatchBusy} onClick={closeDispatchModal}>×</button>
+        <ModalFrame className="modal open kds-dispatch-modal" onClick={closeDispatchModal}>
+          <div className="modal-card kds-dispatch-card feedback-confirm-panel" data-tone="info" onClick={(event) => event.stopPropagation()}>
+            <div className="feedback-header">
+              <FeedbackIcon tone="info"/>
+              <h2>¿Cuántas unidades vas a entregar?</h2>
+              <button type="button" className="feedback-close" aria-label="Cerrar" disabled={dispatchBusy} onClick={closeDispatchModal}>×</button>
             </div>
+            <strong>{dispatchTarget.orderLabel}</strong>
 
             <div className="kds-dispatch-product">
               <div>
@@ -799,25 +791,25 @@ export default function StationPage({ station }) {
             </div>
 
             {dispatchError && (
-              <div className="notice warn kds-dispatch-error">{dispatchError}</div>
+              <Feedback tone="error" className="kds-dispatch-error">{dispatchError}</Feedback>
             )}
 
-            <div className="kds-dispatch-actions">
-              <button className="btn" disabled={dispatchBusy} onClick={closeDispatchModal}>
+            <div className="feedback-actions">
+              <button className="feedback-btn secondary" data-modal-autofocus disabled={dispatchBusy} onClick={closeDispatchModal}>
                 Cancelar
               </button>
-              <button className="btn primary" disabled={dispatchBusy} onClick={confirmDispatch}>
+              <button className="feedback-btn primary" disabled={dispatchBusy} onClick={confirmDispatch}>
                 {dispatchBusy
                   ? 'Registrando…'
-                  : `✓ Confirmar entrega de ${dispatchQuantity}`}
+                  : `Confirmar entrega de ${dispatchQuantity}`}
               </button>
             </div>
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {showVoidRequests && canReviewVoids && (
-        <div className="modal open kitchen-void-modal" onClick={() => setShowVoidRequests(false)}>
+        <ModalFrame className="modal open kitchen-void-modal" onClick={() => setShowVoidRequests(false)}>
           <div className="modal-card kitchen-void-modal-card" onClick={(event) => event.stopPropagation()}>
             <div className="section-title kitchen-void-modal-head">
               <div>
@@ -886,11 +878,11 @@ export default function StationPage({ station }) {
               </div>
             )}
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {showSummary && (
-        <div className="modal open station-summary-modal" onClick={() => setShowSummary(false)}>
+        <ModalFrame className="modal open station-summary-modal" onClick={() => setShowSummary(false)}>
           <div className="modal-card station-summary-card" onClick={(event) => event.stopPropagation()}>
             <div className="section-title station-summary-head">
               <div>
@@ -929,7 +921,7 @@ export default function StationPage({ station }) {
               Cerrar resumen
             </button>
           </div>
-        </div>
+        </ModalFrame>
       )}
     </section>
   )

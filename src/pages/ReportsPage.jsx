@@ -1,3 +1,4 @@
+import { Feedback } from '../components/Feedback.jsx'
 import React, { useMemo, useState } from 'react'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
 import { loadSalesReport } from '../services/reportService.js'
@@ -130,7 +131,7 @@ export default function ReportsPage() {
         </div>
       )}
 
-      {error && <div className="notice warn section-gap">{error}</div>}
+      {error && <Feedback tone="error" className="section-gap">{error}</Feedback>}
       {loading && (
         <div className="card report-loading section-gap" role="status" aria-live="polite">
           <span className="report-loading-spinner" aria-hidden="true" />

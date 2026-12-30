@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback } from '../components/Feedback.jsx'
+import { showMessage, notify } from '../lib/userFeedback.js'
 import React, { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import {
@@ -63,7 +66,7 @@ export default function CustomersPage() {
   }, [restaurantId, phoneFilter])
 
   function openNew() {
-    if (!canManage) return window.alert('Tu rol no tiene permiso para registrar clientes.')
+    if (!canManage) return showMessage('Tu rol no tiene permiso para registrar clientes.')
     setForm(emptyCustomer)
     setShowForm(true)
   }
@@ -89,12 +92,12 @@ export default function CustomersPage() {
   async function save(event) {
     event.preventDefault()
 
-    if (!restaurantId) return window.alert('No se encontró el restaurante activo.')
-    if (!form.full_name.trim()) return window.alert('Escribe el nombre del cliente.')
-    if (!normalizePhone(form.phone)) return window.alert('Escribe el celular del cliente.')
+    if (!restaurantId) return showMessage('No se encontró el restaurante activo.')
+    if (!form.full_name.trim()) return showMessage('Escribe el nombre del cliente.')
+    if (!normalizePhone(form.phone)) return showMessage('Escribe el celular del cliente.')
 
     if (form.email && !/^\S+@\S+\.\S+$/.test(form.email.trim())) {
-      return window.alert('El correo electrónico no parece válido.')
+      return showMessage('El correo electrónico no parece válido.')
     }
 
     setSaving(true)
@@ -104,6 +107,7 @@ export default function CustomersPage() {
       await upsertCustomerByPhone(restaurantId, form)
       setShowForm(false)
       setForm(emptyCustomer)
+      notify('Cliente guardado.')
       await load(phoneFilter)
     } catch (err) {
       setError(err?.message || 'No se pudo guardar el cliente.')
@@ -140,7 +144,7 @@ export default function CustomersPage() {
           <button className="btn" onClick={() => load(phoneFilter)} disabled={loading}>↻ Actualizar</button>
         </div>
 
-        {error && <div className="notice warn">{error}</div>}
+        {error && <Feedback tone="error">{error}</Feedback>}
 
         {loading ? (
           <div className="empty-inline">Cargando clientes…</div>
@@ -183,7 +187,7 @@ export default function CustomersPage() {
       </div>
 
       {showForm && (
-        <div className="modal open" onClick={() => !saving && setShowForm(false)}>
+        <ModalFrame className="modal open" onClick={() => !saving && setShowForm(false)}>
           <form className="modal-card customer-form-card" onSubmit={save} onClick={(event) => event.stopPropagation()}>
             <div className="section-title">
               <div>
@@ -253,15 +257,15 @@ export default function CustomersPage() {
               </label>
             </div>
 
-            <div className="notice">
+            <Feedback tone="info">
               Si ya existe un cliente con el mismo celular, RestOS+ actualizará su ficha en lugar de crear un duplicado.
-            </div>
+            </Feedback>
 
             <button className="btn primary full" type="submit" disabled={saving}>
               {saving ? 'Guardando…' : 'Guardar cliente'}
             </button>
           </form>
-        </div>
+        </ModalFrame>
       )}
     </section>
   )

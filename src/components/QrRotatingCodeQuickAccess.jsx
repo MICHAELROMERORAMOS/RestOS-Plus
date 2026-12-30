@@ -1,3 +1,5 @@
+import { copyText } from '../lib/userFeedback.js'
+import { Feedback } from '../components/Feedback.jsx'
 import React, { useCallback, useEffect, useState, useRef } from 'react'
 import { supabase } from '../lib/supabase.js'
 import './QrRotatingCodeQuickAccess.css'
@@ -31,7 +33,7 @@ export default function QrRotatingCodeQuickAccess({ locationId, locationName, on
 
   useEffect(() => { void refresh() }, [refresh])
   useEffect(() => {
-    const onEscape = event => { if (event.key === 'Escape') onClose() }
+    const onEscape = event => { if (event.key === 'Escape' && !document.querySelector('.feedback-dialog[open]')) onClose() }
     window.addEventListener('keydown', onEscape)
     return () => window.removeEventListener('keydown', onEscape)
   }, [onClose])
@@ -56,8 +58,8 @@ export default function QrRotatingCodeQuickAccess({ locationId, locationName, on
         <p className="qr-code-quick-eyebrow">{locationName || 'Sucursal'}</p>
         <h2 id="qr-code-quick-title">Código de atención QR</h2>
         {loading && !codeInfo ? <p>Generando código de la sucursal…</p> : null}
-        {error && <p className="qr-code-quick-error" role="alert">{error} <button type="button" className="btn" onClick={refresh} disabled={loading}>Reintentar</button></p>}
-        {!loading && codeInfo?.enabled === false && <p className="qr-code-quick-error">La atención QR está desactivada. Actívala en Configuración de sucursal → Menú QR público.</p>}
+        {error && <Feedback tone="warning" action={<button type="button" className="btn" onClick={refresh} disabled={loading}>Reintentar</button>}>{error}</Feedback>}
+        {!loading && codeInfo?.enabled === false && <Feedback tone="warning">La atención QR está desactivada. Actívala en Configuración de sucursal → Menú QR público.</Feedback>}
         {codeInfo?.enabled && remaining > 0 && <>
           <div className="qr-code-quick-number" aria-label={'Código ' + codeInfo.code}>{codeInfo.code}</div>
           <p>El cliente escanea el QR de su mesa y escribe estos seis números.</p>
@@ -65,7 +67,7 @@ export default function QrRotatingCodeQuickAccess({ locationId, locationName, on
           <small>El código es común a las mesas de esta sucursal y se renueva cada 20 minutos.</small>
         </>}
         <div className="qr-code-quick-actions">
-          {codeInfo?.enabled && remaining > 0 && <button className="btn" type="button" onClick={() => navigator.clipboard?.writeText?.(codeInfo.code)}>Copiar código</button>}
+          {codeInfo?.enabled && remaining > 0 && <button className="btn" type="button" onClick={() => copyText(codeInfo.code, {title:'Código de atención QR', label:'Código', success:'Código copiado.'})}>Copiar código</button>}
           <button className="btn primary" type="button" onClick={onClose}>Cerrar</button>
         </div>
       </div>

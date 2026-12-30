@@ -1,3 +1,4 @@
+import { Feedback } from '../components/Feedback.jsx'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { guestSupabase as supabase, getGuestOAuthProviders } from '../lib/guestSupabase.js'
 import { attemptFor, canRequest, cartSummary, createVisitId, readEntry, saveEntry } from '../lib/qrVisit.js'
@@ -228,14 +229,13 @@ export default function PublicQrMenu() {
         {title && <p className="qr-table-title">{title}</p>}</div>
     </header>
     <div className="qr-content">
-      {!visit.online && <p className="qr-table-warning" role="alert">Sin conexión. Conservamos tu carrito en este dispositivo.</p>}
-      {visit.error && <div className="qr-table-warning" role="alert">{visit.error} <button type="button" className="qr-refresh" onClick={refresh}>Reintentar</button></div>}
-      {visit.notice && <p role="status" className="qr-guest-success">{visit.notice}</p>}
+      {!visit.online && <Feedback tone="warning">Sin conexión. Conservamos tu carrito en este dispositivo.</Feedback>}
+      {visit.error && <Feedback tone="warning" action={<button type="button" className="qr-refresh" onClick={refresh}>Reintentar</button>}>{visit.error}</Feedback>}
+      {visit.notice && <Feedback tone="success">{visit.notice}</Feedback>}
       {service && access && info.tableEnabled && info.orderingPaused && (
-        <div className="qr-table-warning qr-table-paused" role="status">
-          <div><strong>Pedidos en pausa</strong>El personal debe revisar la mesa antes de recibir más pedidos. Puedes consultar la carta.</div>
-          <button type="button" className="qr-refresh" onClick={refresh}>Revisar mesa</button>
-        </div>
+        <Feedback tone="warning" action={<button type="button" className="qr-refresh" onClick={refresh}>Revisar mesa</button>}>
+          <strong>Pedidos en pausa</strong><div>El personal debe revisar la mesa antes de recibir más pedidos. Puedes consultar la carta.</div>
+        </Feedback>
       )}
       {service && !inStatus && !inMenu && <QrAttentionClient info={info} tableArgs={visit.tableArgs}
         access={access} enableOrders={permitted} onAccess={visit.authorize} onActions={visit.onActions}
@@ -346,9 +346,9 @@ export default function PublicQrMenu() {
                 </div>
               )}
               {mustSignIn && !customerUser && providerAvailability && !providerAvailability.google && !providerAvailability.apple && (
-                <p role="status" className="qr-table-warning">El acceso con Google y Apple no está disponible. Puedes pedir ayuda al personal.</p>
+                <Feedback tone="warning">El acceso con Google y Apple no está disponible. Puedes pedir ayuda al personal.</Feedback>
               )}
-              {authError && <p role="alert" className="qr-table-warning">{authError}</p>}
+              {authError && <Feedback tone="error">{authError}</Feedback>}
             </div>
           )}
       </CartDialog>}

@@ -13,7 +13,7 @@ export default function CompanyControlPage({ onNavigate, onEnterBranch }) {
     <section className="view active company-control-view">
       <div className="hero company-control-hero">
         <div>
-          <span className="company-control-kicker">ADMINISTRACIÓN GENERAL</span>
+          
           <h2>Control central</h2>
           <p>
             Administra la empresa sin trabajar dentro de una sucursal. La operación diaria se abre únicamente
@@ -27,7 +27,6 @@ export default function CompanyControlPage({ onNavigate, onEnterBranch }) {
         <div className="card stat">
           <span className="label">Nivel actual</span>
           <strong>Empresa</strong>
-          <small>Control Central</small>
         </div>
         <div className="card stat">
           <span className="label">Sucursales disponibles</span>
@@ -37,7 +36,6 @@ export default function CompanyControlPage({ onNavigate, onEnterBranch }) {
         <div className="card stat">
           <span className="label">Tu rol</span>
           <strong className="company-control-role">{auth.userContext?.role || 'Rol corporativo'}</strong>
-          <small>Permisos aplicados desde Supabase</small>
         </div>
       </div>
 
@@ -116,7 +114,6 @@ export default function CompanyControlPage({ onNavigate, onEnterBranch }) {
         <div className="active">
           <span>🏢</span>
           <b>Empresa</b>
-          <small>Control Central</small>
         </div>
         <span className="company-level-arrow">→</span>
         <div>

@@ -1,15 +1,14 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { supabase } from '../lib/supabase.js'
-import './QrStaffNotice.css'
+import { notify, clearScopedToasts } from '../lib/userFeedback.js'
 
-// The tables and request queues have their own live counts. Other branch views receive
-// a transient notice for new requests, without a second socket or a polling loop.
+// Reuse the existing private subscription; the notification host adds no traffic.
 export default function QrStaffNotice({ locationId, onOpen }) {
-  const [notice, setNotice] = useState(null)
   useEffect(() => {
     if (!supabase || !locationId) return
     let active = true
     let channel
+    const scope = 'qr-staff:' + locationId
     function sync() {
       if (document.visibilityState !== 'visible') {
         if (channel) void supabase.removeChannel(channel)
@@ -18,7 +17,9 @@ export default function QrStaffNotice({ locationId, onOpen }) {
       }
       if (!channel) channel = supabase.channel('qr:staff:' + locationId, { config: { private: true } })
         .on('broadcast', { event: 'changed' }, ({ payload }) => {
-          if (active && payload?.created) setNotice({ message: payload.service ? 'Una mesa solicita atención' : 'Nuevo pedido por confirmar' })
+          if (active && payload?.created) notify(payload.service ? 'Una mesa solicita atención' : 'Nuevo pedido por confirmar', {
+            tone: 'info', title: 'Pedidos QR', scope, duration: 8000, action: { label: 'Ver pedidos QR', run: onOpen },
+          })
         }).subscribe()
     }
     sync()
@@ -27,16 +28,8 @@ export default function QrStaffNotice({ locationId, onOpen }) {
       active = false
       document.removeEventListener('visibilitychange', sync)
       if (channel) void supabase.removeChannel(channel)
+      clearScopedToasts(scope)
     }
   }, [locationId])
-  useEffect(() => {
-    if (!notice) return
-    const id = setTimeout(() => setNotice(null), 8000)
-    return () => clearTimeout(id)
-  }, [notice])
-  if (!notice) return null
-  return <aside className="qr-staff-toast" role="status">
-    <button type="button" onClick={onOpen}><strong>{notice.message}</strong><span>Ver pedidos QR ›</span></button>
-    <button type="button" aria-label="Cerrar aviso" onClick={() => setNotice(null)}>×</button>
-  </aside>
+  return null
 }

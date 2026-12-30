@@ -1,3 +1,6 @@
+import { FeedbackIcon } from '../components/Feedback.jsx'
+import ModalFrame from '../components/ModalFrame.jsx'
+import { showMessage, askConfirmation } from '../lib/userFeedback.js'
 import { subscribeQrChanges } from '../lib/qrChanges.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
@@ -190,7 +193,7 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
   async function openExistingOrClaimedTable(table) {
     const result = await onOpenTable(table.id, { confirmed: true })
     if (result?.ok === false && !result?.cancelled) {
-      window.alert(result.message || 'No se pudo abrir la mesa.')
+      showMessage(result.message || 'No se pudo abrir la mesa.')
     }
     return result
   }
@@ -209,7 +212,7 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
     }
 
     if (status === 'opening' && !session?.claimedByMe) {
-      window.alert('Esta mesa ya está siendo atendida por otro usuario.')
+      showMessage('Esta mesa ya está siendo atendida por otro usuario.')
       return
     }
 
@@ -219,7 +222,7 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
   async function releaseMyTable(table) {
     const session = tableSessionForTable(table.id)
     if (!canReleaseTableDraftSession(table.id)) {
-      window.alert('No tienes permiso para liberar esta mesa.')
+      showMessage('No tienes permiso para liberar esta mesa.')
       return
     }
 
@@ -233,13 +236,13 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
       message = `Esta mesa está siendo atendida por ${session?.attendantName || 'otro usuario'} y todavía no tiene una orden enviada. Si la liberas, se cancelará esa toma de pedido. ¿Deseas continuar?`
     }
 
-    if (!window.confirm(message)) return
+    if (!await askConfirmation(message, { title: 'Liberar mesa', confirmLabel: 'Liberar mesa', tone: 'warning' })) return
 
     setReleasingTableId(table.id)
     try {
       const result = await abandonTableDraftSession(table.id, { discardDraft: true })
       if (!result?.ok) {
-        window.alert(result?.message || 'No se pudo liberar la mesa.')
+        showMessage(result?.message || 'No se pudo liberar la mesa.')
       }
     } finally {
       setReleasingTableId(null)
@@ -248,19 +251,18 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
 
   async function releaseClearTable(table) {
     if (!canReleaseSettledTable(table.id)) {
-      window.alert('Esta mesa todavía tiene productos pendientes de entrega, saldo por cobrar o requiere revisión financiera.')
+      showMessage('Esta mesa todavía tiene productos pendientes de entrega, saldo por cobrar o requiere revisión financiera.')
       return
     }
 
-    if (!window.confirm(
-      'Esta mesa ya no tiene productos pendientes de preparación o entrega ni saldo por cobrar. ¿Deseas liberarla?',
-    )) return
+    if (!await askConfirmation(
+      'Esta mesa ya no tiene productos pendientes de preparación o entrega ni saldo por cobrar. ¿Deseas liberarla?', { title: 'Liberar mesa', confirmLabel: 'Liberar mesa', tone: 'warning' })) return
 
     setReleasingTableId(table.id)
     try {
       const result = await releaseSettledTable(table.id)
       if (!result?.ok) {
-        window.alert(result?.message || 'No se pudo liberar la mesa.')
+        showMessage(result?.message || 'No se pudo liberar la mesa.')
       }
     } finally {
       setReleasingTableId(null)
@@ -275,7 +277,7 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
       if (result?.ok) {
         setPendingTable(null)
       } else if (!result?.cancelled) {
-        window.alert(result?.message || 'No se pudo abrir la mesa.')
+        showMessage(result?.message || 'No se pudo abrir la mesa.')
       }
     } finally {
       setOpeningTable(false)
@@ -427,26 +429,25 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
         <QrRotatingCodeQuickAccess locationId={activeLocation.id}
           locationName={activeLocation.name} onClose={() => setQrCodeOpen(false)} />
       )}
-      <div className={`modal ${pendingTable ? 'open' : ''}`} onClick={() => !openingTable && setPendingTable(null)}>
-        <div className="modal-card table-open-modal" onClick={(event) => event.stopPropagation()}>
-          <div className="table-open-icon">🍽️</div>
-          <h3>Abrir {pendingTable?.name || 'mesa'}</h3>
-          <p>
+      <ModalFrame className={`modal ${pendingTable ? 'open' : ''}`} onClick={() => !openingTable && setPendingTable(null)}>
+        <div className="modal-card table-open-modal feedback-confirm-panel" data-tone="info" onClick={(event) => event.stopPropagation()}>
+          <div className="feedback-header"><FeedbackIcon tone="info"/><h2>Abrir {pendingTable?.name || 'mesa'}</h2><button type="button" className="feedback-close" aria-label="Cerrar" onClick={() => setPendingTable(null)} disabled={openingTable}>×</button></div>
+          <p className="feedback-description">
             {pendingTable && getTableDraftCount(pendingTable.id) > 0
               ? `Esta mesa tiene ${getTableDraftCount(pendingTable.id)} producto${getTableDraftCount(pendingTable.id) === 1 ? '' : 's'} sin enviar guardado${getTableDraftCount(pendingTable.id) === 1 ? '' : 's'}. ¿Deseas continuar el pedido?`
               : '¿Deseas abrir esta mesa para tomar el pedido? Mientras la estés atendiendo, los demás usuarios verán que el pedido ya se está tomando.'}
           </p>
 
-          <div className="table-open-actions">
-            <button className="btn" onClick={() => setPendingTable(null)} disabled={openingTable}>
+          <div className="feedback-actions">
+            <button className="feedback-btn secondary" data-modal-autofocus onClick={() => setPendingTable(null)} disabled={openingTable}>
               Cancelar
             </button>
-            <button className="btn primary" onClick={confirmOpenTable} disabled={openingTable}>
+            <button className="feedback-btn primary" onClick={confirmOpenTable} disabled={openingTable}>
               {openingTable ? 'Abriendo…' : 'Abrir mesa'}
             </button>
           </div>
         </div>
-      </div>
+      </ModalFrame>
     </section>
   )
 }

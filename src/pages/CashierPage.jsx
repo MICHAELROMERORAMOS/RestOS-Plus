@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback } from '../components/Feedback.jsx'
+import { showMessage, notify } from '../lib/userFeedback.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import SplitBillModal from '../components/payments/SplitBillModal.jsx'
 import PaymentMethodPicker, { paymentMethodLabel } from '../components/payments/PaymentMethodPicker.jsx'
@@ -140,7 +143,7 @@ export default function CashierPage() {
       )
       setMyVoidRequests(requests)
     } catch (error) {
-      if (!silent) window.alert(error?.message || 'No se pudieron consultar las solicitudes de anulación.')
+      if (!silent) showMessage(error?.message || 'No se pudieron consultar las solicitudes de anulación.')
     }
   }
 
@@ -195,20 +198,21 @@ export default function CashierPage() {
     if (!chargeGroup) return
 
     const amount = Number(String(chargeAmount).replace(',', '.'))
-    if (!Number.isFinite(amount) || amount <= 0) return window.alert('Introduce un importe válido.')
-    if (amount > chargeGroup.balance + 0.005) return window.alert('El importe supera el saldo pendiente.')
+    if (!Number.isFinite(amount) || amount <= 0) return showMessage('Introduce un importe válido.')
+    if (amount > chargeGroup.balance + 0.005) return showMessage('El importe supera el saldo pendiente.')
 
     const allocations = allocateAcrossOrders(chargeGroup, amount)
-    if (!allocations.length) return window.alert('No hay saldo pendiente para cobrar.')
+    if (!allocations.length) return showMessage('No hay saldo pendiente para cobrar.')
 
     const customerResult = validateInvoiceCustomer(chargeInvoiceCustomer)
-    if (!customerResult.ok) return window.alert(customerResult.message)
+    if (!customerResult.ok) return showMessage(customerResult.message)
 
     setChargeBusy(true)
     const result = await recordPayments(allocations, chargeMethod, customerResult.customer)
     setChargeBusy(false)
-    if (!result.ok) return window.alert(result.message)
+    if (!result.ok) return showMessage(result.message)
     closeCharge()
+    notify('Pago registrado.')
   }
 
   function openRefund(group) {
@@ -234,7 +238,7 @@ export default function CashierPage() {
     ))
 
     if (!refundableOrders.length) {
-      return window.alert('No se encontró una orden sincronizada con reembolso pendiente.')
+      return showMessage('No se encontró una orden sincronizada con reembolso pendiente.')
     }
 
     setRefundBusy(true)
@@ -260,9 +264,9 @@ export default function CashierPage() {
         ])
       }
 
-      window.alert('Reembolso registrado correctamente.')
+      notify('Reembolso registrado correctamente.')
     } catch (error) {
-      window.alert(error?.message || 'No se pudo registrar el reembolso.')
+      showMessage(error?.message || 'No se pudo registrar el reembolso.')
     } finally {
       setRefundBusy(false)
     }
@@ -270,7 +274,7 @@ export default function CashierPage() {
 
   function openVoidRequest(group) {
     if (!canRequestUnpaidVoid) return
-    if (group.paid > 0.005) return window.alert('La cuenta ya tiene pagos. Debe usarse la anulación de cuenta completa con autorización.')
+    if (group.paid > 0.005) return showMessage('La cuenta ya tiene pagos. Debe usarse la anulación de cuenta completa con autorización.')
 
     setVoidRequestGroupKey(group.key)
     setVoidSelected({})
@@ -280,14 +284,14 @@ export default function CashierPage() {
   async function submitVoidRequest() {
     if (!voidRequestGroup || !restaurantId) return
     if (voidRequestGroup.paid > 0.005) {
-      return window.alert('La cuenta ya tiene pagos y ya no puede enviarse a Cocina como anulación no pagada.')
+      return showMessage('La cuenta ya tiene pagos y ya no puede enviarse a Cocina como anulación no pagada.')
     }
 
     const selectedItems = groupItems(voidRequestGroup, { requestableOnly: true })
       .filter((item) => voidSelected[`${item.orderId}:${item.lineId}`])
 
-    if (!selectedItems.length) return window.alert('Selecciona al menos un producto.')
-    if (voidReason.trim().length < 4) return window.alert('Escribe un motivo claro.')
+    if (!selectedItems.length) return showMessage('Selecciona al menos un producto.')
+    if (voidReason.trim().length < 4) return showMessage('Escribe un motivo claro.')
 
     const byOrder = new Map()
     selectedItems.forEach((item) => {
@@ -314,7 +318,7 @@ export default function CashierPage() {
       setVoidReason('')
       await refreshVoidRequests({ silent: true })
     } catch (error) {
-      window.alert(error?.message || 'No se pudo enviar la solicitud a Cocina.')
+      showMessage(error?.message || 'No se pudo enviar la solicitud a Cocina.')
     } finally {
       setVoidBusy(false)
     }
@@ -377,7 +381,7 @@ export default function CashierPage() {
       </div>
 
       {refundGroup && (
-        <div className="modal open payment-checkout-modal" onClick={closeRefund}>
+        <ModalFrame className="modal open payment-checkout-modal" onClick={closeRefund}>
           <div className="modal-card cashier-payment-modal payment-checkout-card" onClick={(event) => event.stopPropagation()}>
             <div className="payment-checkout-header">
               <div>
@@ -388,10 +392,10 @@ export default function CashierPage() {
               <button className="payment-close" disabled={refundBusy} onClick={closeRefund}>×</button>
             </div>
 
-            <div className="notice warn cashier-refund-notice">
+            <Feedback tone="warning" className="cashier-refund-notice">
               Registra esta operación únicamente después de devolver realmente el dinero al cliente.
               Al completarla, el reembolso dejará de bloquear el cierre de turno.
-            </div>
+            </Feedback>
 
             <div className="payment-checkout-section">
               <div className="payment-checkout-section-head">
@@ -443,11 +447,11 @@ export default function CashierPage() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {chargeGroup && (
-        <div className="modal open payment-checkout-modal" onClick={closeCharge}>
+        <ModalFrame className="modal open payment-checkout-modal" onClick={closeCharge}>
           <div className="modal-card cashier-payment-modal payment-checkout-card" onClick={(event) => event.stopPropagation()}>
             <div className="payment-checkout-header">
               <div>
@@ -515,7 +519,7 @@ export default function CashierPage() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {splitGroup && (
@@ -528,7 +532,7 @@ export default function CashierPage() {
       )}
 
       {voidRequestGroup && (
-        <div className="modal open" onClick={() => !voidBusy && setVoidRequestGroupKey(null)}>
+        <ModalFrame className="modal open" onClick={() => !voidBusy && setVoidRequestGroupKey(null)}>
           <div className="modal-card controlled-void-card" onClick={(event) => event.stopPropagation()}>
             <div className="section-title">
               <div>
@@ -576,7 +580,7 @@ export default function CashierPage() {
               {voidBusy ? 'Enviando…' : 'Enviar solicitud a Cocina'}
             </button>
           </div>
-        </div>
+        </ModalFrame>
       )}
 
     </section>

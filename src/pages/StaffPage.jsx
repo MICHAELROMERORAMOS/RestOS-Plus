@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback } from '../components/Feedback.jsx'
+import { showMessage, askConfirmation, notify } from '../lib/userFeedback.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import { ROLE_PRESETS } from '../config/roles.js'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -150,7 +153,7 @@ export default function StaffPage() {
   }
 
   function openMemberEditor(member) {
-    if (!canManage) return window.alert('Tu rol permite consultar el personal, pero no modificarlo.')
+    if (!canManage) return showMessage('Tu rol permite consultar el personal, pero no modificarlo.')
     setError('')
     setEditingMember(member)
     setMemberForm({
@@ -195,21 +198,20 @@ export default function StaffPage() {
 
     const fullName = memberForm.fullName.trim()
     const username = memberForm.username.trim().toLowerCase()
-    if (fullName.length < 2) return window.alert('Escribe el nombre completo del usuario.')
+    if (fullName.length < 2) return showMessage('Escribe el nombre completo del usuario.')
     if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)) {
-      return window.alert('El usuario debe tener entre 3 y 40 caracteres y usar solo letras, números, puntos, guiones o guion bajo.')
+      return showMessage('El usuario debe tener entre 3 y 40 caracteres y usar solo letras, números, puntos, guiones o guion bajo.')
     }
-    if (!memberForm.roleId) return window.alert('Selecciona un rol.')
+    if (!memberForm.roleId) return showMessage('Selecciona un rol.')
     const selectedRole = roleById.get(memberForm.roleId)
     const companyScopeRole = Boolean(selectedRole?.company_scope)
     if (!companyScopeRole && !memberForm.allLocations && !memberForm.locationIds.length) {
-      return window.alert('Selecciona al menos una sucursal.')
+      return showMessage('Selecciona al menos una sucursal.')
     }
 
     if (memberForm.status === 'suspended' && editingMember.membership_status !== 'suspended') {
-      const confirmed = window.confirm(
-        `¿Desactivar a ${editingMember.full_name || editingMember.email}? No podrá volver a ingresar hasta que lo actives nuevamente.`,
-      )
+      const confirmed = await askConfirmation(
+        `¿Desactivar a ${editingMember.full_name || editingMember.email}? No podrá volver a ingresar hasta que lo actives nuevamente.`, { title: 'Suspender usuario', confirmLabel: 'Suspender', tone: 'error' })
       if (!confirmed) return
     }
 
@@ -232,7 +234,7 @@ export default function StaffPage() {
       await refresh()
       setEditingMember(null)
       setMemberForm(null)
-      window.alert('Datos del usuario actualizados correctamente.')
+      notify('Datos del usuario actualizados correctamente.')
     } catch (err) {
       setError(friendlyStaffError(err, 'No se pudo actualizar el usuario.'))
     } finally {
@@ -241,13 +243,13 @@ export default function StaffPage() {
   }
 
   async function approve(request) {
-    if (!canManage) return window.alert('Tu rol no permite aprobar usuarios.')
+    if (!canManage) return showMessage('Tu rol no permite aprobar usuarios.')
     const choice = choices[request.id] || {}
-    if (!choice.roleId) return window.alert('Selecciona el rol que tendrá este usuario.')
+    if (!choice.roleId) return showMessage('Selecciona el rol que tendrá este usuario.')
     const selectedRole = roleById.get(choice.roleId)
     const companyScopeRole = Boolean(selectedRole?.company_scope)
     if (!companyScopeRole && !choice.locationId && locations.length) {
-      const allBranches = window.confirm('No seleccionaste una sucursal. ¿Dar acceso a TODAS las sucursales?')
+      const allBranches = await askConfirmation('No seleccionaste una sucursal. ¿Dar acceso a TODAS las sucursales?', { title: 'Acceso a todas las sucursales', confirmLabel: 'Dar acceso', tone: 'warning' })
       if (!allBranches) return
     }
 
@@ -260,7 +262,7 @@ export default function StaffPage() {
         : 'todas las sucursales'
 
     const name = request.profile?.full_name || request.profile?.email || 'este usuario'
-    if (!window.confirm(`¿Aprobar a ${name} como ${roleName} con acceso a ${branchName}?`)) return
+    if (!await askConfirmation(`¿Aprobar a ${name} como ${roleName} con acceso a ${branchName}?`, { title: 'Aprobar usuario', confirmLabel: 'Aprobar', tone: 'info' })) return
 
     setBusyId(request.id)
     setError('')
@@ -272,7 +274,7 @@ export default function StaffPage() {
       })
       if (approvalError) throw approvalError
       await refresh()
-      window.alert('Usuario aprobado y habilitado correctamente.')
+      notify('Usuario aprobado y habilitado correctamente.')
     } catch (err) {
       setError(friendlyStaffError(err, 'No se pudo aprobar la solicitud.'))
     } finally {
@@ -281,9 +283,9 @@ export default function StaffPage() {
   }
 
   async function reject(request) {
-    if (!canManage) return window.alert('Tu rol no permite rechazar usuarios.')
+    if (!canManage) return showMessage('Tu rol no permite rechazar usuarios.')
     const name = request.profile?.full_name || request.profile?.email || 'este usuario'
-    if (!window.confirm(`¿Rechazar la solicitud de ${name}? El usuario no podrá ingresar.`)) return
+    if (!await askConfirmation(`¿Rechazar la solicitud de ${name}? El usuario no podrá ingresar.`, { title: 'Rechazar usuario', confirmLabel: 'Rechazar', tone: 'error' })) return
 
     setBusyId(request.id)
     setError('')
@@ -291,6 +293,7 @@ export default function StaffPage() {
       const { error: rejectionError } = await rejectAccessRequest(request.id)
       if (rejectionError) throw rejectionError
       await refresh()
+      notify('Solicitud rechazada.')
     } catch (err) {
       setError(friendlyStaffError(err, 'No se pudo rechazar la solicitud.'))
     } finally {
@@ -308,7 +311,7 @@ export default function StaffPage() {
         <button className="btn" onClick={refresh} disabled={loading}>↻ Actualizar</button>
       </div>
 
-      {error && <div className="notice warn staff-global-error">{error}</div>}
+      {error && <Feedback tone="error" className="staff-global-error">{error}</Feedback>}
 
       <div className="card staff-members-card">
         <div className="section-title staff-members-title">
@@ -336,7 +339,7 @@ export default function StaffPage() {
         </div>
 
         {auth.isDesignMode ? (
-          <div className="empty-inline">Sal del modo diseño e ingresa con tu cuenta Owner para gestionar el personal real.</div>
+          <div className="empty-inline">Inicia sesión con una cuenta autorizada para gestionar el personal.</div>
         ) : loading ? (
           <div className="empty-inline">Cargando personal…</div>
         ) : filteredMembers.length ? (
@@ -383,7 +386,7 @@ export default function StaffPage() {
         )}
 
         {!canManage && !auth.isDesignMode && (
-          <div className="notice warn">Puedes consultar el personal, pero tu rol no tiene permiso para modificar usuarios.</div>
+          <Feedback tone="warning">Puedes consultar el personal, pero tu rol no tiene permiso para modificar usuarios.</Feedback>
         )}
       </div>
 
@@ -397,7 +400,7 @@ export default function StaffPage() {
         </div>
 
         {auth.isDesignMode ? (
-          <div className="empty-inline">Las solicitudes reales aparecen al ingresar con Supabase.</div>
+          <div className="empty-inline">Inicia sesión para consultar las solicitudes.</div>
         ) : loading ? (
           <div className="empty-inline">Cargando solicitudes…</div>
         ) : requests.length ? (
@@ -507,7 +510,7 @@ export default function StaffPage() {
       </div>
 
       {editingMember && memberForm && (
-        <div className="modal open" onClick={closeMemberEditor}>
+        <ModalFrame className="modal open" onClick={closeMemberEditor}>
           <div className="modal-card staff-edit-modal" onClick={(event) => event.stopPropagation()}>
             <div className="section-title">
               <div>
@@ -517,7 +520,7 @@ export default function StaffPage() {
               <button className="btn" disabled={Boolean(busyId)} onClick={closeMemberEditor}>×</button>
             </div>
 
-            {error && <div className="notice warn">{error}</div>}
+            {error && <Feedback tone="error">{error}</Feedback>}
 
             <div className="staff-edit-grid">
               <label>
@@ -573,7 +576,7 @@ export default function StaffPage() {
 
             <div className="staff-edit-section">
               {roleById.get(memberForm.roleId)?.company_scope && (
-                <div className="notice">Este es un rol corporativo. Por seguridad, siempre tiene alcance de empresa y acceso a todas las sucursales.</div>
+                <Feedback tone="info">Este es un rol corporativo. Por seguridad, siempre tiene alcance de empresa y acceso a todas las sucursales.</Feedback>
               )}
               <label className="staff-all-locations">
                 <input
@@ -602,14 +605,14 @@ export default function StaffPage() {
             </div>
 
             {editingMember.is_restaurant_owner && (
-              <div className="notice">Por seguridad, el Owner principal siempre debe permanecer activo y conservar su rol. Sus datos personales y sucursales sí se pueden actualizar.</div>
+              <Feedback tone="info">Por seguridad, el Owner principal siempre debe permanecer activo y conservar su rol. Sus datos personales y sucursales sí se pueden actualizar.</Feedback>
             )}
 
             <button className="btn primary full" disabled={Boolean(busyId)} onClick={saveMember}>
               {busyId ? 'Guardando cambios…' : 'Guardar cambios'}
             </button>
           </div>
-        </div>
+        </ModalFrame>
       )}
     </section>
   )

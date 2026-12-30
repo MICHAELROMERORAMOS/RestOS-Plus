@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback } from '../components/Feedback.jsx'
+import { showMessage, askConfirmation, notify } from '../lib/userFeedback.js'
 import Appearance from '../components/Appearance.jsx'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
@@ -57,7 +60,7 @@ export default function SettingsPage() {
   const [company, setCompany] = useState({ restaurant_id: companyRestaurantId, legal_name: '', trade_name: '', nit: '', verification_digit: '', tax_regime: '', tax_responsibilities: '', address: '', city: '', department: '', phone: '', email: '', invoice_prefix: 'FAC', resolution_number: '', resolution_date: '', resolution_range_start: '', resolution_range_end: '', footer_text: '' })
   const [companySaving, setCompanySaving] = useState(false)
   useEffect(() => { if (companyRestaurantId) loadCompanyProfile(companyRestaurantId).then((saved) => saved && setCompany(saved)).catch(() => {}) }, [companyRestaurantId])
-  async function saveCompany() { if (!canManageSettings || !companyRestaurantId) return; setCompanySaving(true); try { setCompany(await saveCompanyProfile({ ...company, restaurant_id: companyRestaurantId })) } catch (e) { window.alert(e.message) } finally { setCompanySaving(false) } }
+  async function saveCompany() { if (!canManageSettings || !companyRestaurantId) return; setCompanySaving(true); try { setCompany(await saveCompanyProfile({ ...company, restaurant_id: companyRestaurantId })); notify('Datos de la empresa guardados.') } catch (e) { showMessage(e.message) } finally { setCompanySaving(false) } }
 
   const activeZones = useMemo(
     () => state.zones.filter((zone) => zone.active !== false).sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)),
@@ -92,7 +95,7 @@ export default function SettingsPage() {
     try {
       setStationSettings(await loadBranchStationSettings(activeLocation.id))
     } catch (error) {
-      window.alert(error?.message || 'No se pudieron cargar las estaciones de preparación.')
+      showMessage(error?.message || 'No se pudieron cargar las estaciones de preparación.')
     } finally {
       setStationLoading(false)
     }
@@ -114,18 +117,17 @@ export default function SettingsPage() {
 
     if (station.active && next.active === false) {
       if (activeStations.length <= 1) {
-        window.alert('Cada sucursal debe conservar al menos una estación activa.')
+        showMessage('Cada sucursal debe conservar al menos una estación activa.')
         return
       }
 
       if (station.isDefault) {
-        window.alert('Antes de apagar esta estación, selecciona otra estación activa como predeterminada.')
+        showMessage('Antes de apagar esta estación, selecciona otra estación activa como predeterminada.')
         return
       }
 
-      const confirmed = window.confirm(
-        `¿Apagar la estación “${station.name}”?\n\nMientras esté apagada, sus nuevas comandas se enviarán automáticamente a “${defaultStation?.name || 'la estación predeterminada'}”. Al volver a encenderla, RestOS+ restaurará su ruta normal.`,
-      )
+      const confirmed = await askConfirmation(
+        `¿Apagar la estación “${station.name}”?\n\nMientras esté apagada, sus nuevas comandas se enviarán automáticamente a “${defaultStation?.name || 'la estación predeterminada'}”. Al volver a encenderla, RestOS+ restaurará su ruta normal.`, { title: 'Apagar estación', confirmLabel: 'Apagar estación', tone: 'warning' })
       if (!confirmed) return
     }
 
@@ -142,8 +144,9 @@ export default function SettingsPage() {
         refreshStationSettings(),
         refreshMenu(),
       ])
+      notify('Estación actualizada.')
     } catch (error) {
-      window.alert(error?.message || 'No se pudo guardar la estación.')
+      showMessage(error?.message || 'No se pudo guardar la estación.')
     } finally {
       setStationSavingType('')
     }
@@ -163,8 +166,9 @@ export default function SettingsPage() {
         refreshStationSettings(),
         refreshMenu(),
       ])
+      notify('Estación predeterminada actualizada.')
     } catch (error) {
-      window.alert(error?.message || 'No se pudo cambiar la estación predeterminada.')
+      showMessage(error?.message || 'No se pudo cambiar la estación predeterminada.')
     } finally {
       setDefaultStationSaving(false)
     }
@@ -175,7 +179,8 @@ export default function SettingsPage() {
     setInventoryControlSaving(true)
     const result = await setInventoryStockControl(enabled)
     setInventoryControlSaving(false)
-    if (!result.ok) window.alert(result.message)
+    if (!result.ok) showMessage(result.message)
+    else notify('Configuración guardada.')
   }
 
   async function changeManualQuickIdentity(event) {
@@ -183,7 +188,8 @@ export default function SettingsPage() {
     setOperationSaving(true)
     const result = await setOperationalBehavior({ allowPager })
     setOperationSaving(false)
-    if (!result.ok) window.alert(result.message)
+    if (!result.ok) showMessage(result.message)
+    else notify('Configuración guardada.')
   }
 
   async function changeIndividualReady(event) {
@@ -191,29 +197,32 @@ export default function SettingsPage() {
     setOperationSaving(true)
     const result = await setOperationalBehavior({ allowIndividualItemReady })
     setOperationSaving(false)
-    if (!result.ok) window.alert(result.message)
+    if (!result.ok) showMessage(result.message)
   }
 
   async function submitZone(event) {
     event.preventDefault()
     const result = await addZone(zoneName)
-    if (!result.ok) return window.alert(result.message)
+    if (!result.ok) return showMessage(result.message)
     setZoneName('')
+    notify('Área creada.')
     if (!tableZoneId) setTableZoneId(result.zone.id)
   }
 
   async function submitTable(event) {
     event.preventDefault()
     const result = await addTable({ zoneId: tableZoneId, name: tableName, capacity: tableCapacity })
-    if (!result.ok) return window.alert(result.message)
+    if (!result.ok) return showMessage(result.message)
     setTableName('')
     setTableCapacity(2)
+    notify('Mesa creada.')
   }
 
   async function saveZoneEdit() {
     const result = await updateZone(editingZone.id, editingZone.name)
-    if (!result.ok) return window.alert(result.message)
+    if (!result.ok) return showMessage(result.message)
     setEditingZone(null)
+    notify('Área actualizada.')
   }
 
   async function saveTableEdit() {
@@ -222,20 +231,23 @@ export default function SettingsPage() {
       zoneId: editingTable.zoneId,
       capacity: editingTable.capacity,
     })
-    if (!result.ok) return window.alert(result.message)
+    if (!result.ok) return showMessage(result.message)
     setEditingTable(null)
+    notify('Mesa actualizada.')
   }
 
   async function confirmDeleteZone(zone) {
-    if (!window.confirm(`¿Eliminar el área “${zone.name}”? Solo se eliminará de la operación; su ID histórico se conserva.`)) return
+    if (!await askConfirmation(`¿Eliminar el área “${zone.name}”? Solo se eliminará de la operación; su ID histórico se conserva.`, { title: 'Eliminar área', confirmLabel: 'Eliminar área', tone: 'error' })) return
     const result = await deleteZone(zone.id)
-    if (!result.ok) window.alert(result.message)
+    if (!result.ok) showMessage(result.message)
+    else notify('Área eliminada.')
   }
 
   async function confirmDeleteTable(table) {
-    if (!window.confirm(`¿Eliminar “${table.name}”? Los pedidos históricos seguirán vinculados a su ID.`)) return
+    if (!await askConfirmation(`¿Eliminar “${table.name}”? Los pedidos históricos seguirán vinculados a su ID.`, { title: 'Eliminar mesa', confirmLabel: 'Eliminar mesa', tone: 'error' })) return
     const result = await deleteTable(table.id)
-    if (!result.ok) window.alert(result.message)
+    if (!result.ok) showMessage(result.message)
+    else notify('Mesa eliminada.')
   }
 
   return (
@@ -246,7 +258,7 @@ export default function SettingsPage() {
           <SettingsSection title="Apariencia" description="Tema de la empresa y de esta sucursal." icon="🎨">
             {themeRecord ? <Appearance key={companyRestaurantId + ':' + activeLocation?.id}
               record={themeRecord} onSaved={setThemeRecord} location={activeLocation} />
-              : <p role="status">{remoteError || 'Cargando apariencia…'}</p>}
+              : remoteError ? <Feedback tone="error">{remoteError}</Feedback> : <p role="status">Cargando apariencia…</p>}
           </SettingsSection>
         )}
         <SettingsSection
@@ -259,7 +271,7 @@ export default function SettingsPage() {
 
       <SettingsSection
         title="Operación e integraciones"
-        description="Moneda, identificación de servicio rápido, preparación e inventario."
+        description="Moneda, servicio rápido, preparación e inventario."
         icon="⚙️"
       >
         <div className="grid two">
@@ -274,7 +286,7 @@ export default function SettingsPage() {
                 <b>Permitir número / identificación manual</b>
                 <small>
                   {operationSaving
-                    ? 'Guardando en Supabase…'
+                    ? 'Guardando…'
                     : settings.allowPager !== false
                       ? 'Activo: en Servicio rápido se escribe un número o el nombre del cliente.'
                       : 'Desactivado: RestOS+ asigna automáticamente Turno 1, 2, 3… y reinicia el consecutivo después de cada cierre de turno.'}
@@ -293,7 +305,7 @@ export default function SettingsPage() {
                 <b>Permitir marcar productos listos individualmente</b>
                 <small>
                   {operationSaving
-                    ? 'Guardando en Supabase…'
+                    ? 'Guardando…'
                     : settings.allowIndividualItemReady !== false
                       ? 'Activo: después de iniciar la preparación, cada producto puede marcarse listo por separado a medida que sale.'
                       : 'Desactivado: la estación debe marcar la comanda completa como lista usando el botón general.'}
@@ -312,7 +324,7 @@ export default function SettingsPage() {
                 <b>Bloquear productos sin insumos suficientes</b>
                 <small>
                   {inventoryControlSaving
-                    ? 'Guardando en Supabase…'
+                    ? 'Guardando…'
                     : settings.blockInsufficientInventory !== false
                       ? 'Activo: bloquea el producto cuando la receta o el inventario directo no alcanzan para otra unidad.'
                       : 'Desactivado: permite vender aunque el stock disponible sea insuficiente.'}
@@ -329,18 +341,12 @@ export default function SettingsPage() {
         </div>
 
         <div className="card">
-          <h3>Integraciones</h3>
+          <h3>Estado de la sucursal</h3>
           <div className="list">
-            <div className="row"><b>Salida de estaciones</b><span className="badge ok-badge">Pantalla / Impresora</span></div>
-            <div className="row"><b>Instagram / Facebook</b><span className="badge">Pendiente API</span></div>
-            <div className="row"><b>Base de datos</b><span className="badge ok-badge">Supabase · conectado</span></div>
-            <div className="row"><b>Sucursal operativa</b><span className="badge">{activeLocation?.name || (remoteLoading ? 'Cargando…' : 'Sin sucursal')}</span></div>
-            <div className="row"><b>Mesas / zonas</b><span className={`badge ${!remoteError ? 'ok-badge' : ''}`}>{remoteError ? 'Error de sincronización' : 'Guardado en Supabase'}</span></div>
-            <div className="row"><b>Moneda</b><span className="badge ok-badge">{settings.currency || '—'} · Supabase</span></div>
-            <div className="row"><b>Usuarios y login</b><span className={`badge ${auth.isSupabaseConfigured ? 'ok-badge' : ''}`}>{auth.isSupabaseConfigured ? 'Cliente configurado' : 'Pendiente .env'}</span></div>
-            <div className="row"><b>Aprobación de usuarios</b><span className="badge">Por rol y membresía</span></div>
+            <div className="row"><b>Sucursal</b><span>{activeLocation?.name || (remoteLoading ? 'Cargando…' : 'Sin sucursal')}</span></div>
+            <div className="row"><b>Sincronización</b><span className={`badge ${!remoteError && !remoteLoading && activeLocation ? 'ok-badge' : ''}`}>{remoteLoading ? 'Actualizando…' : remoteError ? 'Requiere atención' : activeLocation ? 'Actualizada' : 'Sin sucursal'}</span></div>
           </div>
-          <div className="notice warn">Que el cliente Supabase esté configurado no significa que Auth esté listo: todavía debes activar plantillas OTP, URLs y Google desde el panel de Supabase.</div>
+          {remoteError && <Feedback tone="error">{remoteError}</Feedback>}
         </div>
       </div>
       </SettingsSection>
@@ -352,7 +358,7 @@ export default function SettingsPage() {
         badge={activeLocation ? `${stationSettings.filter((station) => station.active).length} activas` : 'Sin sucursal'}
       >
         {!activeLocation ? (
-          <div className="notice warn">Selecciona primero una sucursal para configurar sus estaciones.</div>
+          <Feedback tone="warning">Selecciona primero una sucursal para configurar sus estaciones.</Feedback>
         ) : (
           <>
             <div className="section-title">
@@ -442,16 +448,16 @@ export default function SettingsPage() {
                         </>
                       )}
 
-                      {saving && <div className="station-setting-saving">Guardando en Supabase…</div>}
+                      {saving && <div className="station-setting-saving">Guardando…</div>}
                     </article>
                   )
                 })}
               </div>
             )}
 
-            <div className="notice section-gap">
+            <Feedback tone="info" className="section-gap">
               Siempre debe existir al menos una estación activa y exactamente una predeterminada. Si una estación no predeterminada se apaga, sus comandas se desvían temporalmente a la predeterminada y vuelven a su estación normal cuando esta se reactiva.
-            </div>
+            </Feedback>
           </>
         )}
       </SettingsSection>
@@ -476,7 +482,7 @@ export default function SettingsPage() {
           <button type="button" role="tab" aria-selected={tableSettingsTab === 'qr'} className={tableSettingsTab === 'qr' ? 'active' : ''} onClick={() => setTableSettingsTab('qr')}>QR por mesa</button>
         </div>
         {!canManageTables && tableSettingsTab !== 'qr' && (
-          <div className="notice">Tu rol puede consultar mesas, pero no crear, modificar ni eliminar zonas o mesas.</div>
+          <Feedback tone="info">Tu rol puede consultar mesas, pero no crear, modificar ni eliminar zonas o mesas.</Feedback>
         )}
 
         {tableSettingsTab === 'register' && (
@@ -496,7 +502,7 @@ export default function SettingsPage() {
             <label><span>Capacidad</span><input disabled={!canManageTables || remoteLoading} type="number" min="1" value={tableCapacity} onChange={(event) => setTableCapacity(event.target.value)} /></label>
             <button className="btn primary" type="submit" disabled={!canManageTables || remoteLoading || !activeZones.length}>＋ Agregar mesa</button>
           </form>
-          {!activeZones.length && <div className="notice warn">Crea primero un salón o área para poder agregar mesas.</div>}
+          {!activeZones.length && <Feedback tone="warning">Crea primero un salón o área para poder agregar mesas.</Feedback>}
         </div>
           </div>
         )}
@@ -569,17 +575,17 @@ export default function SettingsPage() {
       </div>
 
       {editingZone && (
-        <div className="modal open">
+        <ModalFrame className="modal open">
           <div className="modal-card">
             <div className="section-title"><h3>Editar salón / área</h3><button className="btn" onClick={() => setEditingZone(null)}>×</button></div>
             <div className="settings-form"><label><span>Nombre</span><input value={editingZone.name} onChange={(event) => setEditingZone({ ...editingZone, name: event.target.value })} /></label></div>
             <button className="btn primary full" onClick={saveZoneEdit}>Guardar cambios</button>
           </div>
-        </div>
+        </ModalFrame>
       )}
 
       {editingTable && (
-        <div className="modal open">
+        <ModalFrame className="modal open">
           <div className="modal-card">
             <div className="section-title"><h3>Editar mesa</h3><button className="btn" onClick={() => setEditingTable(null)}>×</button></div>
             <div className="settings-form">
@@ -587,10 +593,9 @@ export default function SettingsPage() {
               <label><span>Área</span><select value={editingTable.zoneId} onChange={(event) => setEditingTable({ ...editingTable, zoneId: event.target.value })}>{activeZones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}</option>)}</select></label>
               <label><span>Capacidad</span><input type="number" min="1" value={editingTable.capacity} onChange={(event) => setEditingTable({ ...editingTable, capacity: event.target.value })} /></label>
             </div>
-            <div className="notice">El ID interno no cambia aunque modifiques el nombre o muevas la mesa a otra área.</div>
             <button className="btn primary full" onClick={saveTableEdit}>Guardar cambios</button>
           </div>
-        </div>
+        </ModalFrame>
       )}
     </section>
   )

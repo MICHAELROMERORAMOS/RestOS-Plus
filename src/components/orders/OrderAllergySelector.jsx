@@ -1,3 +1,4 @@
+import { Feedback } from '../../components/Feedback.jsx'
 import React from 'react'
 
 export function normalizeOrderAllergySelection(value) {
@@ -114,9 +115,9 @@ export default function OrderAllergySelector({
       </div>
 
       {!catalog.length && (
-        <div className="notice warn">
+        <Feedback tone="warning">
           No se pudo cargar el catálogo de alérgenos. Actualiza el menú antes de registrar alergias.
-        </div>
+        </Feedback>
       )}
 
       <div className="order-allergy-safety-note">

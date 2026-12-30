@@ -1,3 +1,4 @@
+import { Feedback } from '../components/Feedback.jsx'
 import React, { useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
@@ -119,7 +120,7 @@ export default function InvoiceVoidPage() {
       try {
         await sendAccountVoidConfirmation(result.auditId)
       } catch (error) {
-        emailWarning = ` La anulación se guardó, pero falló el correo de confirmación: ${error?.message || 'error de correo'}.`
+        emailWarning = ' La anulación se guardó, pero no se pudo enviar el correo de confirmación.'
       }
 
       setCompleted(result)
@@ -161,7 +162,7 @@ export default function InvoiceVoidPage() {
             </button>
           </form>
 
-          {message && <div className={completed ? 'notice' : 'notice warn'}>{message}</div>}
+          {message && <Feedback tone={completed ? 'success' : 'warning'}>{message}</Feedback>}
 
           {invoice && (
             <div className="invoice-void-result">
@@ -222,9 +223,9 @@ export default function InvoiceVoidPage() {
                       placeholder="000000"
                     />
                   </label>
-                  <div className="notice warn">
+                  <Feedback tone="warning">
                     Al confirmar se anulará la factura completa y el total quedará como reembolso pendiente. El inventario no se reintegra automáticamente.
-                  </div>
+                  </Feedback>
                   <button className="btn primary full" disabled={busy || code.length !== 6} onClick={confirmVoid}>
                     {busy ? 'Validando…' : 'Validar código y anular factura'}
                   </button>
@@ -243,9 +244,9 @@ export default function InvoiceVoidPage() {
             <div className="row"><b>Intentos</b><span>Máximo 5</span></div>
             <div className="row"><b>Resultado</b><span>Reembolso pendiente</span></div>
           </div>
-          <div className="notice warn">
+          <Feedback tone="warning">
             RestOS+ no elimina ni reutiliza la factura. Conserva productos, pagos, motivo, solicitante, autorización y fecha de anulación.
-          </div>
+          </Feedback>
         </div>
       </div>
     </section>

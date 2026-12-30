@@ -1,3 +1,5 @@
+import ModalFrame from '../../components/ModalFrame.jsx'
+import { Feedback } from '../../components/Feedback.jsx'
 import React, { useEffect, useState } from 'react'
 import { createInvoicePdf } from '../../lib/invoicePdf.js'
 
@@ -34,7 +36,7 @@ export default function InvoicePreviewModal({ invoices, currencyCode, onClose })
   }
 
   return (
-    <div className="modal open invoice-preview-modal" onClick={onClose}>
+    <ModalFrame className="modal open invoice-preview-modal" onClick={onClose}>
       <div className="modal-card invoice-preview-card" onClick={(event) => event.stopPropagation()}>
         <div className="section-title">
           <div>
@@ -47,10 +49,10 @@ export default function InvoicePreviewModal({ invoices, currencyCode, onClose })
             <button className="btn" onClick={onClose}>×</button>
           </div>
         </div>
-        {error && <div className="notice warn">{error}</div>}
+        {error && <Feedback tone="error">{error}</Feedback>}
         {!preview && !error && <div className="empty-block">Generando vista previa…</div>}
         {preview && <iframe id="invoice-pdf-preview" className="invoice-preview-frame" src={preview.url} title="Vista previa de factura PDF" />}
       </div>
-    </div>
+    </ModalFrame>
   )
 }

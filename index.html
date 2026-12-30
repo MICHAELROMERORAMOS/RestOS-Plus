@@ -35,34 +35,25 @@
       #boot-status .boot-card{max-width:680px}
       #boot-status strong{display:block;font-size:34px;margin-bottom:10px}
       #boot-status p{color:#bdd0c8;line-height:1.5}
-      #boot-status pre{white-space:pre-wrap;word-break:break-word;text-align:left;background:#0b241b;padding:14px;border-radius:12px;color:#f5d8d8;font-size:12px}
+      #boot-status button{border:0;border-radius:12px;padding:12px 20px;min-height:44px;background:white;color:#174c36;font:inherit;font-weight:750;cursor:pointer}
     </style>
     <script>
       (function () {
-        function showBootError(message) {
+        function showBootError() {
           var root = document.getElementById('root')
           var boot = document.getElementById('boot-status')
-          if (!root || !boot) return
+          if (!root || !boot || window.__restosStarted) return
+          // Do not surface stack traces, script URLs or raw exception messages.
           root.innerHTML =
             '<div id="boot-status"><div class="boot-card">' +
-            '<strong>RestOS+ no pudo iniciar</strong>' +
-            '<p>La aplicación se publicó correctamente, pero ocurrió un error al iniciar.</p>' +
-            '<pre>' + String(message || 'Error desconocido').replace(/[&<>]/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;'})[c] }) + '</pre>' +
-            '<p>Recarga la página. Si vuelve a aparecer, copia este mensaje.</p>' +
+            '<strong>No pudimos abrir RestOS+</strong>' +
+            '<p>Vuelve a cargar la página. Si el problema continúa, contacta con el administrador.</p>' +
+            '<button type="button" id="boot-retry">Volver a cargar</button>' +
             '</div></div>'
+          document.getElementById('boot-retry').addEventListener('click', function () { window.location.reload() })
         }
-        window.addEventListener('error', function (event) {
-          var target = event.target
-          if (target && target !== window) {
-            showBootError('No se pudo cargar: ' + (target.src || target.href || target.tagName))
-            return
-          }
-          showBootError(event.message || 'Error de JavaScript')
-        }, true)
-        window.addEventListener('unhandledrejection', function (event) {
-          var reason = event.reason
-          showBootError(reason && (reason.stack || reason.message) ? (reason.stack || reason.message) : String(reason || 'Promesa rechazada sin detalle'))
-        })
+        window.addEventListener('error', showBootError, true)
+        window.addEventListener('unhandledrejection', showBootError)
       })()
     </script>
   </head>

@@ -1,3 +1,5 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback, FeedbackIcon } from '../components/Feedback.jsx'
 import { subscribeQrChanges } from '../lib/qrChanges.js'
 import { qrStaffError, reviewTarget } from '../lib/qrRequestReview.js'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -149,8 +151,8 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
         <span className="qr-requests-status-label">Pendientes de confirmación</span>
       </div>
 
-      {error && <div className="notice warn" role="alert">{error}</div>}
-      {notice && <div className="notice qr-requests-success" role="status">{notice}</div>}
+      {error && <Feedback tone="error">{error}</Feedback>}
+      {notice && <Feedback tone="success">{notice}</Feedback>}
 
       <div className="qr-requests-grid">
         {filtered.map((req) => (
@@ -216,44 +218,29 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
       </p>
 
       {confirmation && (
-        <div
+        <ModalFrame
           className="modal open qr-request-confirm-overlay"
-          role="presentation"
+          role="alertdialog" aria-labelledby="qr-request-confirm-title" aria-describedby="qr-request-confirm-description"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && processingId === null) setConfirmation(null)
           }}
         >
           <div
-            className="modal-card qr-request-confirm-dialog"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="qr-request-confirm-title"
-            aria-describedby="qr-request-confirm-description"
+            className="modal-card qr-request-confirm-dialog feedback-confirm-panel" data-tone={confirmation.action === 'rejected' ? 'error' : 'info'}
           >
-            <div className="qr-request-confirm-heading">
-              <span className={`qr-request-confirm-symbol ${confirmation.action === 'rejected' ? 'is-reject' : ''}`} aria-hidden="true">
-                {confirmation.action === 'rejected' ? '!' : '✓'}
-              </span>
-              <div>
-                <h3 id="qr-request-confirm-title">
-                  {confirmation.action === 'rejected' ? 'Rechazar solicitud' : 'Confirmar pedido QR'}
-                </h3>
-                <p id="qr-request-confirm-description">
-                  {confirmation.action === 'rejected'
-                    ? 'La solicitud será rechazada y desaparecerá de los pedidos pendientes.'
-                    : confirmation.req.target.label
-                      ? `Confirma los productos y las alergias. ${confirmation.req.target.label} y se enviará a preparación.`
-                      : 'Confirma los productos y las alergias. Se usará una sola cuenta para esta mesa y se enviará el pedido a preparación.'}
-                </p>
-              </div>
-              <button
-                className="qr-request-confirm-close"
-                type="button"
-                aria-label="Cerrar confirmación"
-                disabled={processingId !== null}
-                onClick={() => setConfirmation(null)}
-              >×</button>
+            <div className="feedback-header">
+              <FeedbackIcon tone={confirmation.action === 'rejected' ? 'error' : 'info'}/>
+              <h2 id="qr-request-confirm-title">{confirmation.action === 'rejected' ? 'Rechazar solicitud' : 'Confirmar pedido QR'}</h2>
+              <button className="feedback-close" type="button" aria-label="Cerrar confirmación"
+                disabled={processingId !== null} onClick={() => setConfirmation(null)}>×</button>
             </div>
+            <p id="qr-request-confirm-description" className="feedback-description">
+              {confirmation.action === 'rejected'
+                ? 'La solicitud dejará de estar pendiente y no se enviará a preparación.'
+                : confirmation.req.target.label
+                  ? `Confirma los productos y las alergias. ${confirmation.req.target.label} y se enviará a preparación.`
+                  : 'Confirma los productos y las alergias. El pedido se enviará a preparación.'}
+            </p>
             <div className="qr-request-confirm-details">
               <div className="qr-request-confirm-table">
                 <strong>{confirmation.req.tableName || 'Mesa'}</strong>
@@ -277,13 +264,13 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
                 <strong>{typeof formatMoney === 'function' ? formatMoney(Number(confirmation.req.total || 0)) : confirmation.req.total}</strong>
               </div>
             </div>
-            <div className="qr-request-confirm-actions">
-              <button type="button" className="btn" disabled={processingId !== null} onClick={() => setConfirmation(null)}>
+            <div className="feedback-actions">
+              <button type="button" className="feedback-btn secondary" data-modal-autofocus disabled={processingId !== null} onClick={() => setConfirmation(null)}>
                 Cancelar
               </button>
               <button
                 type="button"
-                className={`btn ${confirmation.action === 'rejected' ? 'qr-request-reject-action' : 'primary'}`}
+                className="feedback-btn primary"
                 disabled={processingId !== null}
                 onClick={() => review(confirmation.req, confirmation.action)}
               >
@@ -291,7 +278,7 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
               </button>
             </div>
           </div>
-        </div>
+        </ModalFrame>
       )}
     </div>
   )

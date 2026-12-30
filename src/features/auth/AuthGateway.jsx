@@ -1,3 +1,5 @@
+import { publicMessage } from '../../lib/userFeedback.js'
+import { Feedback, useFeedbackScope } from '../../components/Feedback.jsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { friendlyAuthError } from '../../lib/authErrors.js'
@@ -84,15 +86,15 @@ function AuthFrame({ children }) {
               <>
                 <span>✓ Acceso separado de empresas y sucursales</span>
                 <span>✓ Solo administradores de plataforma</span>
-                <span>✓ Ningún contexto de restaurante activo</span>
+                <span>✓ Gestión centralizada de empresas</span>
                 <span>✓ Operaciones administrativas auditables</span>
               </>
             ) : (
               <>
                 <span>✓ Cuenta abierta por mesa y comandas por rondas</span>
-                <span>✓ Servicio rápido / prepago con turno o pager</span>
+                <span>✓ Servicio rápido y domicilios</span>
                 <span>✓ Roles, permisos y aprobación de acceso</span>
-                <span>✓ Preparado para Supabase y operación multi-sucursal</span>
+                <span>✓ Gestión de múltiples sucursales</span>
               </>
             )}
           </div>
@@ -107,6 +109,7 @@ export default function AuthGateway({ children }) {
   const auth = useAuth()
   const platformPortal = isPlatformAdminSurface()
   const [screen, setScreen] = useState('login')
+  useFeedbackScope(`${auth.mode}:${auth.userContext?.id || ''}:${screen}`)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [registration, setRegistration] = useState(null)
@@ -132,7 +135,7 @@ export default function AuthGateway({ children }) {
           <div className="pending-icon">🛡</div>
           <h1>Cuenta no autorizada</h1>
           <p>Esta cuenta no pertenece a la administración de plataforma de RestOS+.</p>
-          <button className="auth-btn" onClick={auth.logout}>Volver al acceso de desarrollador</button>
+          <button className="auth-btn" onClick={auth.logout}>Volver al ingreso</button>
         </div>
       </AuthFrame>
     )
@@ -145,7 +148,7 @@ export default function AuthGateway({ children }) {
         <div className="auth-view active pending-card">
           <div className="pending-icon">{pending.icon}</div>
           <h1>{pending.title}</h1>
-          <p>{pending.message}</p>
+          <p>{publicMessage(pending.message)}</p>
           <button className="auth-btn" onClick={() => { auth.setPendingState(null); auth.setMode('signedOut'); setScreen('login') }}>Volver al ingreso</button>
         </div>
       </AuthFrame>
@@ -267,7 +270,7 @@ export default function AuthGateway({ children }) {
                 <div className="field"><label>Correo empresa</label><input name="companyEmail" type="email" defaultValue={auth.userContext?.email || ''} /></div>
               </div>
               <div className="field"><label>Nombre de la primera sucursal</label><input name="primaryBranchName" defaultValue="Principal" /></div>
-              <div className="auth-error">{error}</div>
+              <Feedback tone="error">{error}</Feedback>
               <button className="auth-btn" disabled={busy}>{busy ? 'Enviando solicitud…' : 'Solicitar creación de empresa'}</button>
             </form>
           ) : (
@@ -287,14 +290,14 @@ export default function AuthGateway({ children }) {
                 auth.setMode('pending')
               })
             }}>
-              <div className="notice">
+              <Feedback tone="info">
                 Solicita al Owner de tu empresa el <b>código de empresa</b>. El código no concede acceso por sí solo: únicamente envía tu solicitud.
-              </div>
+              </Feedback>
               <div className="field">
                 <label>Código de empresa *</label>
                 <input name="joinCode" autoCapitalize="characters" placeholder="Ej. A1B2C3D4" />
               </div>
-              <div className="auth-error">{error}</div>
+              <Feedback tone="error">{error}</Feedback>
               <button className="auth-btn" disabled={busy}>{busy ? 'Enviando solicitud…' : 'Solicitar acceso'}</button>
             </form>
           )}
@@ -315,7 +318,7 @@ export default function AuthGateway({ children }) {
             : 'Ingresa a RestOS+ con tu correo y contraseña.'}
         </p>
         {!auth.isSupabaseConfigured && (
-          <div className="notice warn"><b>Supabase aún no está configurado en este entorno.</b> La aplicación completa puede probarse con Modo diseño. Cuando se cree el archivo <code>.env</code>, el login real quedará activo.</div>
+          <Feedback tone="warning">El acceso no está disponible en este momento. Contacta con el administrador.</Feedback>
         )}
         <form onSubmit={async (event) => {
           event.preventDefault()
@@ -350,7 +353,7 @@ export default function AuthGateway({ children }) {
         }}>
           <div className="field"><label>Correo electrónico</label><input name="email" type="email" autoComplete="email" placeholder="nombre@correo.com" /></div>
           <div className="field"><label>Contraseña</label><input name="password" type="password" autoComplete="current-password" placeholder="••••••••" /></div>
-          <div className="auth-error">{error}</div>
+          <Feedback tone="error">{error}</Feedback>
           <button className="auth-btn" disabled={busy}>{busy ? 'Ingresando…' : 'Ingresar'}</button>
         </form>
         <div className="auth-links">
@@ -502,14 +505,14 @@ export default function AuthGateway({ children }) {
           ) : (
             <div className="auth-form-section">
               <h3>2. Empresa</h3>
-              <div className="notice">
+              <Feedback tone="info">
                 Pide al Owner el código de empresa. Después de verificar tu correo, tu solicitud aparecerá en <b>Personal → Solicitudes pendientes</b>.
-              </div>
+              </Feedback>
               <div className="field"><label>Código de empresa *</label><input name="joinCode" autoCapitalize="characters" placeholder="Ej. A1B2C3D4" /></div>
             </div>
           )}
 
-          <div className="auth-error">{error}</div>
+          <Feedback tone="error">{error}</Feedback>
           <button className="auth-btn" disabled={busy || !auth.isSupabaseConfigured}>{busy ? 'Creando cuenta…' : 'Crear cuenta y verificar correo'}</button>
         </form>
         <button className="auth-btn secondary" onClick={() => setScreen('login')}>Volver al ingreso</button>
@@ -521,7 +524,7 @@ export default function AuthGateway({ children }) {
         <p className="sub">Enviamos un código de 6 dígitos a <b>{registration?.email}</b>. Si el correo ya estaba registrado anteriormente, vuelve al ingreso en lugar de esperar un código nuevo.</p>
         <OtpBoxes value={signupCode} onChange={setSignupCode} />
         <div className="timer">{signupTimer.display}</div>
-        <div className="auth-error">{error}</div>
+        <Feedback tone="error">{error}</Feedback>
         <button className="auth-btn" disabled={busy} onClick={() => {
           if (signupTimer.seconds <= 0) return setError('El código venció. Solicita uno nuevo.')
           if (signupCode.length !== 6) return setError('Escribe los 6 dígitos.')
@@ -573,7 +576,6 @@ export default function AuthGateway({ children }) {
           setSignupCode('')
           signupTimer.restart()
         })}>Reenviar código</button>
-        <div className="devbox">La plantilla <b>Confirm signup</b> de Supabase debe incluir <code>{'{{ .Token }}'}</code> para mostrar el PIN.</div>
       </div>
     ),
     forgot: (
@@ -593,7 +595,7 @@ export default function AuthGateway({ children }) {
           })
         }}>
           <div className="field"><label>Correo electrónico</label><input name="email" type="email" autoComplete="email" /></div>
-          <div className="auth-error">{error}</div>
+          <Feedback tone="error">{error}</Feedback>
           <button className="auth-btn" disabled={busy || !auth.isSupabaseConfigured}>{busy ? 'Enviando…' : 'Enviar código'}</button>
         </form>
         <button className="auth-btn secondary" onClick={() => setScreen('login')}>Volver</button>
@@ -605,7 +607,7 @@ export default function AuthGateway({ children }) {
         <p className="sub">Escribe el código de 6 dígitos enviado a <b>{recoveryEmail}</b>.</p>
         <OtpBoxes value={recoveryCode} onChange={setRecoveryCode} />
         <div className="timer">{recoveryTimer.display}</div>
-        <div className="auth-error">{error}</div>
+        <Feedback tone="error">{error}</Feedback>
         <button className="auth-btn" disabled={busy} onClick={() => {
           if (recoveryTimer.seconds <= 0) return setError('El código venció. Solicita uno nuevo.')
           if (recoveryCode.length !== 6) return setError('Escribe los 6 dígitos.')
@@ -644,7 +646,7 @@ export default function AuthGateway({ children }) {
         }}>
           <div className="field"><label>Nueva contraseña</label><input name="password" type="password" autoComplete="new-password" /></div>
           <div className="field"><label>Confirmar contraseña</label><input name="confirmation" type="password" autoComplete="new-password" /></div>
-          <div className="auth-error">{error}</div>
+          <Feedback tone="error">{error}</Feedback>
           <button className="auth-btn" disabled={busy}>{busy ? 'Actualizando…' : 'Actualizar contraseña'}</button>
         </form>
       </div>

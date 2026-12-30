@@ -1,3 +1,4 @@
+import { Feedback } from '../components/Feedback.jsx'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import './QrAttentionStaff.css'
@@ -122,8 +123,8 @@ export default function QrAttentionStaff({ locationId }) {
       </div>
     </div>
     {!enabled && <p className="qr-attention-staff-empty">La atención QR está desactivada. Puedes habilitarla en Configuraciones de la sucursal.</p>}
-    {error && <div className="notice warn" role="alert">{error}</div>}
-    {notice && <div className="notice" role="status">{notice}</div>}
+    {error && <Feedback tone="error">{error}</Feedback>}
+    {notice && <Feedback tone="success">{notice}</Feedback>}
     {enabled && <>
       <div className="qr-attention-staff-count"><b>{requests.length}</b> {requests.length === 1 ? 'solicitud pendiente o en atención' : 'solicitudes pendientes o en atención'}</div>
       {!requests.length && <p className="qr-attention-staff-empty">No hay solicitudes pendientes.</p>}

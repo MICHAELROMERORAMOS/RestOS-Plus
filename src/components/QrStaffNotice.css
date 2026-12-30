@@ -1,5 +1,1 @@
-.qr-staff-toast{position:fixed;z-index:70;top:calc(12px + env(safe-area-inset-top));right:12px;width:min(345px,calc(100vw - 24px));display:flex;align-items:center;gap:6px;padding:6px;background:#133e2f;color:white;box-shadow:0 12px 40px #102f2438;border-radius:16px;border:1px solid #ffffff3d}
-.qr-staff-toast button{background:transparent;border:0;color:inherit;min-width:44px;min-height:44px;font-size:22px;border-radius:10px}
-.qr-staff-toast button:first-child{display:grid;gap:3px;flex:1;padding:8px 12px;text-align:left;font-size:14px}
-.qr-staff-toast span{color:#dcebe1;font-size:13px}
-.qr-staff-toast button:hover{background:#ffffff15}
+/* QR staff notifications are rendered by the shared FeedbackHost. */

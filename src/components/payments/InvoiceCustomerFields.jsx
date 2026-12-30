@@ -1,3 +1,5 @@
+import { Feedback } from '../Feedback.jsx'
+import { showMessage } from '../../lib/userFeedback.js'
 import React, { useState } from 'react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { findCustomerByPhone, normalizePhone } from '../../services/customerService.js'
@@ -94,7 +96,7 @@ export default function InvoiceCustomerFields({ value, onChange, disabled = fals
   async function searchCustomer() {
     const phone = normalizePhone(value.phone)
     if (phone.length < 7) {
-      return window.alert('Escribe primero un celular de al menos 7 dígitos.')
+      return showMessage('Escribe primero un celular de al menos 7 dígitos.')
     }
 
     if (!restaurantId || auth.isDesignMode) {
@@ -162,9 +164,9 @@ export default function InvoiceCustomerFields({ value, onChange, disabled = fals
             </button>
           </div>
 
-          {lookupState === 'found' && <div className="customer-lookup-state found">Cliente encontrado; puedes verificar o corregir sus datos.</div>}
-          {lookupState === 'new' && <div className="customer-lookup-state new">No existe con ese celular; se registrará al confirmar el cobro.</div>}
-          {lookupState === 'error' && <div className="customer-lookup-state error">No se pudo consultar la base de clientes.</div>}
+          {lookupState === 'found' && <Feedback tone="success">Cliente encontrado. Verifica sus datos.</Feedback>}
+          {lookupState === 'new' && <Feedback tone="info">Cliente nuevo. Se registrará al confirmar el cobro.</Feedback>}
+          {lookupState === 'error' && <Feedback tone="error">No se pudieron consultar los clientes.</Feedback>}
 
           <div className="invoice-customer-grid">
             <label className="wide">

@@ -1,3 +1,4 @@
+import { Feedback } from '../components/Feedback.jsx'
 import React, { useRef, useState } from 'react'
 import { guestSupabase as supabase } from '../lib/guestSupabase.js'
 import './QrAttentionClient.css'
@@ -71,6 +72,6 @@ export default function QrAttentionClient({ info, tableArgs, access, enableOrder
         <button type="button" onClick={onRefresh}>Actualizar estado</button></div>}
       {!info.published && !services.some(([key]) => actions[key]) && !hasReceipt && <p>Sin servicios activos. Consulta al personal.</p>}
     </>}
-    {error && <p className="qr-attention-feedback error" role="alert">{error}</p>}
+    {error && <Feedback tone="error">{error}</Feedback>}
   </section>
 }

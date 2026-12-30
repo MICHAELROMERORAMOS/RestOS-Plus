@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { Feedback } from '../components/Feedback.jsx'
+import { showMessage, askConfirmation } from '../lib/userFeedback.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useRestaurant, orderBalance, orderTotal } from '../context/RestaurantContext.jsx'
@@ -153,7 +156,7 @@ export default function DeliveriesPage({ onStartDelivery, onOpenDelivery }) {
       setHistoryHasMore(result.hasMore)
       setHistoryLoaded(true)
     } catch (error) {
-      window.alert(error?.message || 'No se pudo cargar el historial de domicilios.')
+      showMessage(error?.message || 'No se pudo cargar el historial de domicilios.')
     } finally {
       setHistoryLoading(false)
     }
@@ -169,7 +172,7 @@ export default function DeliveriesPage({ onStartDelivery, onOpenDelivery }) {
       (round.items || []).some((item) => !item.voided)
     ))
     if (hasSentItems) {
-      window.alert('Este domicilio ya tiene productos enviados y no puede liberarse como vacío.')
+      showMessage('Este domicilio ya tiene productos enviados y no puede liberarse como vacío.')
       return
     }
 
@@ -183,13 +186,13 @@ export default function DeliveriesPage({ onStartDelivery, onOpenDelivery }) {
       ? `${customerName} tiene ${draftCount} producto${draftCount === 1 ? '' : 's'} sin enviar. Si liberas el domicilio, ese borrador se eliminará. ¿Deseas continuar?`
       : `¿Deseas liberar el domicilio de ${customerName}? Todavía no tiene productos enviados.`
 
-    if (!window.confirm(message)) return
+    if (!await askConfirmation(message, { title: 'Liberar domicilio', confirmLabel: 'Liberar domicilio', tone: 'warning' })) return
 
     setReleasingOrderId(order.id)
     try {
       const result = await releaseEmptyDeliveryOrder(order.id)
       if (!result?.ok) {
-        window.alert(result?.message || 'No se pudo liberar el domicilio.')
+        showMessage(result?.message || 'No se pudo liberar el domicilio.')
       }
     } finally {
       setReleasingOrderId(null)
@@ -201,15 +204,15 @@ export default function DeliveriesPage({ onStartDelivery, onOpenDelivery }) {
 
     const required = ['customerName', 'address', 'phone', 'neighborhood', 'city']
     if (required.some((field) => !String(form[field] || '').trim())) {
-      return window.alert('Completa nombre, dirección, celular, barrio y ciudad.')
+      return showMessage('Completa nombre, dirección, celular, barrio y ciudad.')
     }
 
     if (form.email && !/^\S+@\S+\.\S+$/.test(form.email.trim())) {
-      return window.alert('El correo electrónico no parece válido.')
+      return showMessage('El correo electrónico no parece válido.')
     }
 
     if (!restaurantId) {
-      return window.alert('No se encontró el restaurante activo.')
+      return showMessage('No se encontró el restaurante activo.')
     }
 
     setSaving(true)
@@ -238,7 +241,7 @@ export default function DeliveriesPage({ onStartDelivery, onOpenDelivery }) {
       setLookupStatus('idle')
       setShowForm(false)
     } catch (error) {
-      window.alert(error?.message || 'No se pudo guardar el cliente o crear el domicilio.')
+      showMessage(error?.message || 'No se pudo guardar el cliente o crear el domicilio.')
     } finally {
       setSaving(false)
     }
@@ -332,7 +335,7 @@ export default function DeliveriesPage({ onStartDelivery, onOpenDelivery }) {
       )}
 
       {showForm && (
-        <div className="modal open" onClick={() => !saving && setShowForm(false)}>
+        <ModalFrame className="modal open" onClick={() => !saving && setShowForm(false)}>
           <form className="modal-card delivery-form-card" onSubmit={submit} onClick={(event) => event.stopPropagation()}>
             <div className="section-title">
               <div>
@@ -390,17 +393,17 @@ export default function DeliveriesPage({ onStartDelivery, onOpenDelivery }) {
               </label>
             </div>
 
-            <div className="notice">
+            <Feedback tone="info">
               {matchedCustomer
                 ? 'Puedes corregir los datos antes de continuar; los cambios actualizarán la ficha del cliente.'
                 : 'Nombre, dirección, celular, barrio y ciudad son obligatorios. El correo es opcional.'}
-            </div>
+            </Feedback>
 
             <button className="btn primary full" type="submit" disabled={saving}>
               {saving ? 'Guardando cliente…' : 'Continuar y agregar productos'}
             </button>
           </form>
-        </div>
+        </ModalFrame>
       )}
     </section>
   )

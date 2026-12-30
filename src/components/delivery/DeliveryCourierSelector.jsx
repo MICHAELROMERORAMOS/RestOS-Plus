@@ -1,3 +1,4 @@
+import { Feedback } from '../../components/Feedback.jsx'
 import React from 'react'
 
 export const EMPTY_DELIVERY_COURIER = {
@@ -126,7 +127,7 @@ export default function DeliveryCourierSelector({
         </div>
       )}
 
-      {error && <div className="auth-error delivery-courier-error">{error}</div>}
+      {error && <Feedback tone="error" className="delivery-courier-error">{error}</Feedback>}
     </div>
   )
 }

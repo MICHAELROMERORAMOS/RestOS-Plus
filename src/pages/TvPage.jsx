@@ -1,3 +1,6 @@
+import ModalFrame from '../components/ModalFrame.jsx'
+import { resolveTheme } from '../lib/themes.js'
+import { Feedback, FeedbackIcon } from '../components/Feedback.jsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
 import { quickServiceIdentity } from '../lib/quickOrderIdentity.js'
@@ -128,7 +131,8 @@ function OrderCard({ order, status, tableLabel, manualQuickIdentity, onDeliver, 
 }
 
 export default function TvPage({ standalone = false }) {
-  const { state, tableLabel, refreshOperationalData, remoteLoading, activeLocation, markRoundDelivered } = useRestaurant()
+  const { state, tableLabel, refreshOperationalData, remoteLoading, activeLocation, markRoundDelivered, themeRecord } = useRestaurant()
+  const feedbackTheme = resolveTheme(themeRecord?.extra, activeLocation?.id)
   const [now, setNow] = useState(() => new Date())
   const [deliveringOrderId, setDeliveringOrderId] = useState(null)
   const [deliveryCandidate, setDeliveryCandidate] = useState(null)
@@ -281,7 +285,7 @@ export default function TvPage({ standalone = false }) {
   const totalVisible = Object.values(board).reduce((sum, orders) => sum + orders.length, 0)
 
   return (
-    <section className="view active" style={standalone ? { width: '100vw', height: '100dvh', margin: 0, padding: 0, overflow: 'hidden' } : undefined}>
+    <section className="view active" data-restos-feedback-theme={feedbackTheme.id} style={{ '--brand': feedbackTheme.brand, '--highlight': feedbackTheme.accent, ...(standalone ? { width: '100vw', height: '100dvh', margin: 0, padding: 0, overflow: 'hidden' } : {}) }}>
       <div style={{
         width: standalone ? '100vw' : undefined, height: standalone ? '100dvh' : undefined,
         minHeight: standalone ? '100dvh' : 'calc(100vh - 110px)', boxSizing: 'border-box',
@@ -342,65 +346,24 @@ export default function TvPage({ standalone = false }) {
         </div>
       </div>
 
-      {deliveryCandidate ? (
-        <div
-          role="presentation"
-          onClick={cancelDelivery}
-          style={{
-            position: 'fixed', inset: 0, zIndex: 10000, display: 'grid', placeItems: 'center',
-            padding: 20, background: 'rgba(2,6,23,.78)', backdropFilter: 'blur(8px)',
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delivery-confirm-title"
-            onClick={(event) => event.stopPropagation()}
-            style={{
-              width: 'min(92vw, 480px)', borderRadius: 24, padding: 26,
-              background: 'linear-gradient(145deg, #172033, #111827)', color: '#fff',
-              border: '1px solid rgba(255,255,255,.14)', boxShadow: '0 28px 80px rgba(0,0,0,.48)',
-            }}
-          >
-            <div style={{
-              width: 58, height: 58, borderRadius: 18, display: 'grid', placeItems: 'center',
-              background: 'rgba(34,197,94,.14)', color: '#86efac', fontSize: 30, fontWeight: 900,
-            }}>✓</div>
-            <h2 id="delivery-confirm-title" style={{ margin: '18px 0 8px', fontSize: 28 }}>
-              Confirmar entrega
-            </h2>
-            <div style={{ fontSize: 20, fontWeight: 900, marginBottom: 8 }}>
-              {pickupIdentity(deliveryCandidate, tableLabel, manualQuickIdentity)}
+      {deliveryCandidate && (
+        <ModalFrame className="modal open" role="alertdialog" aria-labelledby="delivery-confirm-title" onClick={cancelDelivery}>
+          <div className="modal-card feedback-confirm-panel" data-tone="info" onClick={event => event.stopPropagation()}>
+            <div className="feedback-header">
+              <FeedbackIcon tone="info"/>
+              <h2 id="delivery-confirm-title">Confirmar entrega</h2>
+              <button type="button" className="feedback-close" aria-label="Cerrar" disabled={Boolean(deliveringOrderId)} onClick={cancelDelivery}>×</button>
             </div>
-            <p style={{ margin: 0, color: '#cbd5e1', lineHeight: 1.55 }}>
-              Confirma únicamente cuando el pedido haya sido entregado al cliente. Al confirmar se quitará de la lista de pedidos listos.
-            </p>
-            {deliveryError ? (
-              <div style={{ marginTop: 16, padding: '11px 13px', borderRadius: 12, background: 'rgba(239,68,68,.14)', color: '#fecaca', fontWeight: 700 }}>
-                {deliveryError}
-              </div>
-            ) : null}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 24 }}>
-              <button
-                type="button"
-                disabled={Boolean(deliveringOrderId)}
-                onClick={cancelDelivery}
-                style={{ minHeight: 50, borderRadius: 13, border: '1px solid rgba(255,255,255,.16)', background: 'rgba(255,255,255,.07)', color: '#fff', fontSize: 16, fontWeight: 800, cursor: 'pointer' }}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={Boolean(deliveringOrderId)}
-                onClick={confirmDelivery}
-                style={{ minHeight: 50, borderRadius: 13, border: 0, background: '#22c55e', color: '#052e16', fontSize: 16, fontWeight: 900, cursor: deliveringOrderId ? 'wait' : 'pointer', opacity: deliveringOrderId ? .7 : 1 }}
-              >
-                {deliveringOrderId ? 'Entregando…' : 'Sí, entregar'}
-              </button>
+            <strong>{pickupIdentity(deliveryCandidate, tableLabel, manualQuickIdentity)}</strong>
+            <p className="feedback-description">Confirma únicamente cuando el pedido haya sido entregado al cliente. Se quitará de la lista de pedidos listos.</p>
+            {deliveryError && <Feedback tone="error">{deliveryError}</Feedback>}
+            <div className="feedback-actions">
+              <button type="button" className="feedback-btn secondary" data-modal-autofocus disabled={Boolean(deliveringOrderId)} onClick={cancelDelivery}>Cancelar</button>
+              <button type="button" className="feedback-btn primary" disabled={Boolean(deliveringOrderId)} onClick={confirmDelivery}>{deliveringOrderId ? 'Entregando…' : 'Sí, entregar'}</button>
             </div>
           </div>
-        </div>
-      ) : null}
+        </ModalFrame>
+      )}
     </section>
   )
 }

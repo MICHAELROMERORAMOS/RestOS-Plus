@@ -1,3 +1,4 @@
+import { showMessage, askConfirmation } from '../lib/userFeedback.js'
 import React, { useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useRestaurant, orderTotal } from '../context/RestaurantContext.jsx'
@@ -88,7 +89,7 @@ export default function QuickServicePage({ onStartQuickOrder, onOpenQuickOrder }
     try {
       const result = await onStartQuickOrder?.()
       if (result?.ok === false) {
-        window.alert(result.message || 'No se pudo crear el pedido rápido.')
+        showMessage(result.message || 'No se pudo crear el pedido rápido.')
       }
     } finally {
       setCreating(false)
@@ -98,7 +99,7 @@ export default function QuickServicePage({ onStartQuickOrder, onOpenQuickOrder }
   function openOrder(order) {
     const result = onOpenQuickOrder?.(order.id)
     if (result?.ok === false) {
-      window.alert(result.message || 'No se pudo abrir el pedido rápido.')
+      showMessage(result.message || 'No se pudo abrir el pedido rápido.')
     }
   }
 
@@ -107,19 +108,19 @@ export default function QuickServicePage({ onStartQuickOrder, onOpenQuickOrder }
       (round.items || []).some((item) => !item.voided)
     ))
     if (hasSentItems) {
-      window.alert('Este pedido ya tiene productos enviados y no puede liberarse como vacío.')
+      showMessage('Este pedido ya tiene productos enviados y no puede liberarse como vacío.')
       return
     }
 
     const identifier = quickServiceIdentity(order, { manual: manualQuickIdentity })
 
-    if (!window.confirm(`¿Deseas liberar ${identifier}? Todavía no tiene productos enviados.`)) return
+    if (!await askConfirmation(`¿Deseas liberar ${identifier}? Todavía no tiene productos enviados.`, { title: 'Liberar pedido', confirmLabel: 'Liberar pedido', tone: 'warning' })) return
 
     setReleasingOrderId(order.id)
     try {
       const result = await releaseEmptyQuickOrder(order.id)
       if (!result?.ok) {
-        window.alert(result?.message || 'No se pudo liberar el pedido rápido.')
+        showMessage(result?.message || 'No se pudo liberar el pedido rápido.')
       }
     } finally {
       setReleasingOrderId(null)
