@@ -298,7 +298,7 @@ function MainApplication() {
     staff: <StaffPage />,
     branches: <BranchesPage />,
     reports: <ReportsPage />,
-    'shift-close': <ShiftClosePage />,
+    'shift-close': <ShiftClosePage key={restaurant.activeLocation?.id} onNavigate={navigate} canNavigate={(view) => accessibleItems.some(item => item.id === view)} />,
     tv: <TvPage />,
     settings: <SettingsPage />,
     'qr-orders': <QrOrdersPage />,

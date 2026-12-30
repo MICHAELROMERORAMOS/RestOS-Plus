@@ -1048,6 +1048,10 @@ export function RestaurantProvider({ children }) {
     }
 
     const channel = subscribeOperationalChanges(restaurantId, activeLocation.id, (payload) => {
+      if (payload.table === 'shift_close_events') {
+        if (payload.new?.location_id === activeLocation.id) void refreshOperationalSummary(activeLocation)
+        return
+      }
       if (payload.table === 'location_currencies') {
         if (payload.new?.location_id === activeLocation.id) applyCurrency(payload.new)
         return

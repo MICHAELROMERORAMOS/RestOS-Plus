@@ -690,6 +690,10 @@ export function subscribeOperationalChanges(restaurantId, locationId, onChange) 
 
   channel
     .on('postgres_changes', {
+      event: '*', schema: 'public', table: 'shift_close_events',
+      filter: `location_id=eq.${locationId}`,
+    }, emit('shift_close_events'))
+    .on('postgres_changes', {
       event: 'UPDATE', schema: 'public', table: 'location_currencies',
       filter: `location_id=eq.${locationId}`,
     }, emit('location_currencies'))
