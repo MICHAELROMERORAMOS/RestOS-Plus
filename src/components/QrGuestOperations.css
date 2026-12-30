@@ -16,6 +16,9 @@
 .qr-request-table strong{font-size:17px;font-weight:900;overflow-wrap:anywhere}
 .qr-request-table small{font-size:11px;color:var(--muted)}
 .qr-request-status{flex:0 0 auto;padding:5px 9px;border-radius:999px;background:#fff2dc;color:#8a5b1c;font-size:10px;font-weight:850}
+.qr-request-target{margin:0;padding:8px 10px;border-radius:10px;font-size:12px;font-weight:700;line-height:1.45;overflow-wrap:anywhere;background:#eef5f0;color:var(--brand)}
+.qr-request-target.is-blocked{background:#fff5e0;color:#76490e}
+.qr-request-actions .btn:disabled{opacity:.6;cursor:not-allowed}
 .qr-request-items{display:grid;gap:7px;min-width:0}
 .qr-request-item{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
 .qr-request-quantity{font-weight:850;color:var(--brand);white-space:nowrap}

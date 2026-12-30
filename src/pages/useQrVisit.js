@@ -177,7 +177,8 @@ export default function useQrVisit(customerId, authReady) {
     accessRef.current = next
     saveEntry(accessKey, next)
     setAccess(next)
-    setInfo(old => ({ ...old, actions: { ...old.actions, ...data.actions }, access: { ok: true, requests: [] } }))
+    // Keep ordering off until the existing post-code refresh verifies the table.
+    setInfo(old => ({ ...old, checkingTable: true, actions: { ...old.actions, ...data.actions }, access: { ok: true, requests: [] } }))
     setError('')
     setNotice('Acceso a tu mesa activado.')
     void refresh()

@@ -1,4 +1,5 @@
 import { subscribeQrChanges } from '../lib/qrChanges.js'
+import { qrStaffError, reviewTarget } from '../lib/qrRequestReview.js'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import './QrGuestOperations.css'
@@ -29,18 +30,21 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
       return
     }
     if (showLoading) setLoading(true)
-    const { data, error: fetchError } = await supabase.rpc('manage_qr_guest_requests', {
-      p_location_id: locationId,
-      p_action: 'list',
-    })
-    if (epoch !== requestEpoch.current) return
-    if (fetchError) setError(fetchError.message || 'No se pudieron cargar las solicitudes QR.')
-    else {
+    try {
+      const { data, error: fetchError } = await supabase.rpc('manage_qr_guest_requests', {
+        p_location_id: locationId,
+        p_action: 'list',
+      })
+      if (epoch !== requestEpoch.current) return
+      if (fetchError || !Array.isArray(data?.requests)) throw fetchError
       setTimezone(data?.timezone)
-      setRequests(Array.isArray(data?.requests) ? data.requests : [])
+      setRequests(data.requests)
       setError('')
+    } catch (failure) {
+      if (epoch === requestEpoch.current) setError(qrStaffError(failure))
+    } finally {
+      if (epoch === requestEpoch.current) setLoading(false)
     }
-    setLoading(false)
   }, [locationId])
 
   useEffect(() => {
@@ -65,6 +69,7 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
   const pending = useMemo(() =>
     requests
       .filter((req) => req.status === 'pending')
+      .map(req => ({ ...req, target: reviewTarget(req) }))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
     [requests],
   )
@@ -80,39 +85,48 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
 
   useEffect(() => {
     if (!confirmation) return undefined
+    const current = pending.find(req => req.id === confirmation.req.id)
+    if (!current || (confirmation.action === 'reviewed' &&
+      (current.accountState !== confirmation.req.accountState || current.preparationNumber !== confirmation.req.preparationNumber))) {
+      setConfirmation(null)
+      setError(current ? 'La cuenta cambió. Revisa la solicitud antes de confirmar.' : 'La solicitud ya no está pendiente.')
+      return
+    }
     const onEscape = (event) => {
       if (event.key === 'Escape' && !processingRef.current) setConfirmation(null)
     }
     window.addEventListener('keydown', onEscape)
     return () => window.removeEventListener('keydown', onEscape)
-  }, [confirmation])
+  }, [confirmation, pending])
 
   async function review(req, action) {
-    if (processingRef.current) return
+    if (processingRef.current || (action === 'reviewed' && req.target.blocked)) return
     setConfirmation(null)
     processingRef.current = true
     setProcessingId(req.id)
     setError('')
     setNotice('')
     ++requestEpoch.current
-    const { data, error: actionError } = await supabase.rpc('manage_qr_guest_requests', {
-      p_location_id: locationId,
-      p_request_id: req.id,
-      p_action: action,
-    })
-    if (actionError) {
-      await loadRequests()
-      setError(actionError.message || 'No se pudo procesar la solicitud.')
-    } else {
+    try {
+      const { data, error: actionError } = await supabase.rpc('manage_qr_guest_requests', {
+        p_location_id: locationId,
+        p_request_id: req.id,
+        p_action: action,
+      })
+      if (actionError || !Array.isArray(data?.requests)) throw actionError
       setTimezone(data?.timezone)
-      setRequests(data?.requests || [])
+      setRequests(data.requests)
       setNotice(action === 'reviewed'
         ? `Pedido de ${req.tableName} confirmado y enviado a preparación.`
         : `Solicitud de ${req.tableName} rechazada.`)
+    } catch (failure) {
+      await loadRequests()
+      setError(qrStaffError(failure, true))
+    } finally {
+      processingRef.current = false
+      setLoading(false)
+      setProcessingId(null)
     }
-    processingRef.current = false
-    setLoading(false)
-    setProcessingId(null)
   }
 
   return (
@@ -120,7 +134,7 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
       <div className="qr-requests-toolbar">
         <div className="qr-requests-heading">
           <h3>Solicitudes de clientes</h3>
-          <span className="badge">{pending.length} pendientes</span>
+          <span className="badge">{pending.length} {pending.length === 1 ? 'pendiente' : 'pendientes'}</span>
         </div>
         <button type="button" className="btn qr-requests-refresh" onClick={() => loadRequests(true)} disabled={loading || processingId !== null}>
           {loading ? 'Actualizando…' : 'Actualizar'}
@@ -148,6 +162,11 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
               </div>
               <span className="qr-request-status">Pendiente</span>
             </div>
+            {req.target.label && (
+              <p id={`qr-target-${req.id}`} className={`qr-request-target${req.target.blocked ? ' is-blocked' : ''}`}>
+                {req.target.label}
+              </p>
+            )}
             <div className="qr-request-items">
               {(Array.isArray(req.items) ? req.items : []).map((item, i) => (
                 <div className="qr-request-item" key={`${item.productId || 'p'}-${i}`}>
@@ -169,7 +188,8 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
               <button type="button" className="btn" disabled={processingId !== null} onClick={() => setConfirmation({ req, action: 'rejected' })}>
                 Rechazar
               </button>
-              <button type="button" className="btn primary" disabled={processingId !== null} onClick={() => setConfirmation({ req, action: 'reviewed' })}>
+              <button type="button" className="btn primary" disabled={processingId !== null || req.target.blocked}
+                aria-describedby={req.target.label ? `qr-target-${req.id}` : undefined} onClick={() => setConfirmation({ req, action: 'reviewed' })}>
                 {processingId === req.id ? 'Procesando…' : 'Confirmar y enviar'}
               </button>
             </div>
@@ -221,7 +241,9 @@ export default function QrGuestOperations({ locationId, formatMoney }) {
                 <p id="qr-request-confirm-description">
                   {confirmation.action === 'rejected'
                     ? 'La solicitud será rechazada y desaparecerá de los pedidos pendientes.'
-                    : 'Confirma productos y alergias. Al continuar, se añadirá la solicitud a la cuenta de la mesa y se enviará a preparación.'}
+                    : confirmation.req.target.label
+                      ? `Confirma los productos y las alergias. ${confirmation.req.target.label} y se enviará a preparación.`
+                      : 'Confirma los productos y las alergias. Se usará una sola cuenta para esta mesa y se enviará el pedido a preparación.'}
                 </p>
               </div>
               <button

@@ -52,6 +52,7 @@ export function visitTime(at, timeZone) {
 }
 export function canRequest(info, access) {
   return Boolean(info?.table && info.published && info.actions?.enabled && info.tableEnabled &&
+    !info.checkingTable && !info.orderingPaused &&
     info.customerOrderingEnabled && access?.token && access.expiresAt > Date.now())
 }
 

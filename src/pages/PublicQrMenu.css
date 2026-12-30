@@ -35,6 +35,9 @@ html.qr-public-scroll .qr-menu {
 .qr-submit{width:100%;background:#174c36;color:white;border:0;border-radius:13px;min-height:52px;font-size:15px;font-weight:800}
 .qr-submit:disabled{opacity:.5;cursor:not-allowed}
 .qr-table-warning{background:#fff0e8;border:1px solid #e3bd9e;border-radius:12px;padding:13px;color:#7f3d19;margin:14px 0}
+.qr-table-paused{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px;line-height:1.45}
+.qr-table-paused div{flex:1 1 240px}
+.qr-table-paused strong{display:block;font-size:16px;margin-bottom:3px}
 .qr-guest-success{background:#ecf8ee;border:1px solid #b9dec5;border-radius:12px;padding:13px;color:#206c39!important;margin:14px 0}
 .qr-table-info{background:#e9f3ed;border:1px solid #c4dacd;border-radius:12px;padding:13px;color:#23503a;margin-bottom:15px}
 

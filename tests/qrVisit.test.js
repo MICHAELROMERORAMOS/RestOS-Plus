@@ -74,3 +74,9 @@ test('stop listening on a terminal receipt and keep following unserved items', (
   assert.equal(trackingNeeded(null), false)
   assert.equal(visitTime('2026-12-29T20:10:00Z', 'America/Bogota'), '15:10')
 })
+
+test('block ordering while verifying the table or waiting for the previous handoff', () => {
+  assert.equal(canRequest({ ...info, checkingTable: true }, access), false)
+  assert.equal(canRequest({ ...info, orderingPaused: true }, access), false)
+  assert.equal(canRequest({ ...info, orderingPaused: false }, access), true)
+})

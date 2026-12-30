@@ -237,6 +237,12 @@ export default function PublicQrMenu() {
       {!visit.online && <p className="qr-table-warning" role="alert">Sin conexión. Conservamos tu carrito en este dispositivo.</p>}
       {visit.error && <div className="qr-table-warning" role="alert">{visit.error} <button type="button" className="qr-refresh" onClick={refresh}>Reintentar</button></div>}
       {visit.notice && <p role="status" className="qr-guest-success">{visit.notice}</p>}
+      {service && access && info.tableEnabled && info.orderingPaused && (
+        <div className="qr-table-warning qr-table-paused" role="status">
+          <div><strong>Pedidos en pausa</strong>El personal debe revisar la mesa antes de recibir más pedidos. Puedes consultar la carta.</div>
+          <button type="button" className="qr-refresh" onClick={refresh}>Revisar mesa</button>
+        </div>
+      )}
       {service && !inStatus && !inMenu && <QrAttentionClient info={info} tableArgs={visit.tableArgs}
         access={access} enableOrders={permitted} onAccess={visit.authorize} onActions={visit.onActions}
         onOpen={open} onRefresh={refresh} hasReceipt={Boolean(visit.receipt)} />}
