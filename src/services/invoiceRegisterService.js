@@ -1,8 +1,10 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase.js'
 
-export async function listPaidInvoices(restaurantId, filters = {}) {
+export async function listPaidInvoices(restaurantId, locationId, filters = {}) {
   if (!isSupabaseConfigured || !supabase) return []
-  const { data, error } = await supabase.rpc('list_paid_invoices', {
+  if (!locationId) throw new Error('Selecciona una sucursal.')
+  const { data, error } = await supabase.rpc('list_branch_invoices', {
+    p_location_id: locationId,
     p_restaurant_id: restaurantId,
     p_from: filters.from || null,
     p_to: filters.to || null,

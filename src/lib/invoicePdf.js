@@ -1,3 +1,5 @@
+import { formatMoneyValue as money } from './currency.js'
+
 const METHOD_LABELS = {
   cash: 'Efectivo',
   card: 'Tarjeta',
@@ -11,13 +13,6 @@ const METHOD_LABELS = {
 function number(value) {
   const parsed = Number(value || 0)
   return Number.isFinite(parsed) ? parsed : 0
-}
-
-function money(value, currencyCode) {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: currencyCode || 'EUR',
-  }).format(number(value))
 }
 
 function safeDate(value) {
@@ -56,6 +51,7 @@ function addInvoicePage(doc, invoice, currencyCode, pageIndex) {
   y += 8
   doc.setFontSize(10)
   line('Fecha:', safeDate(invoice.issuedAt).toLocaleString('es-CO'))
+  line('Moneda:', currencyCode)
   line('Orden:', '#' + invoice.orderNumber)
   line('Mesa / cuenta:', invoice.tableLabel || invoice.customerName || invoice.serviceMode || 'No aplica')
 
@@ -115,13 +111,16 @@ function addInvoicePage(doc, invoice, currencyCode, pageIndex) {
   doc.text('Documento generado por RestOS+. Conserve esta factura para sus registros.', 105, 286, { align: 'center' })
 }
 
-export async function createInvoicePdf(invoices, currencyCode = 'EUR') {
+export async function createInvoicePdf(invoices, currencyCode) {
   if (!Array.isArray(invoices) || !invoices.length) {
     throw new Error('No hay facturas disponibles para generar el PDF.')
   }
+  if (invoices.some(invoice => !/^[A-Z]{3}$/.test(invoice.currencyCode || currencyCode || ''))) {
+    throw new Error('No se pudo verificar la moneda de la factura.')
+  }
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
-  invoices.forEach((invoice, index) => addInvoicePage(doc, invoice, currencyCode, index))
+  invoices.forEach((invoice, index) => addInvoicePage(doc, invoice, invoice.currencyCode || currencyCode, index))
   const first = invoices[0]?.invoiceNumber || 'factura'
   return {
     blob: doc.output('blob'),

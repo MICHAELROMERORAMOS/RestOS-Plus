@@ -1,3 +1,4 @@
+import { formatMoneyValue } from '../_shared/money.js'
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -81,7 +82,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const code = generateCode()
-    const created = await rpc(supabaseUrl, secretKey, 'create_invoice_void_authorization_internal', {
+    const created = await rpc(supabaseUrl, secretKey, 'request_void_with_currency_internal', {
       p_restaurant_id: restaurantId,
       p_requested_by: user.id,
       p_invoice_number: invoiceNumber,
@@ -101,10 +102,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const items = Array.isArray(request.items) ? request.items : []
+    const money = (value: number) => escapeHtml(formatMoneyValue(value, request.currency_code))
     const itemRows = items.map((item: any) => `
       <tr>
         <td style="padding:6px 10px;border-bottom:1px solid #ddd">${escapeHtml(item.quantity)} × ${escapeHtml(item.name)}</td>
-        <td style="padding:6px 10px;border-bottom:1px solid #ddd;text-align:right">${Number(item.amount || 0).toFixed(2)}</td>
+        <td style="padding:6px 10px;border-bottom:1px solid #ddd;text-align:right">${money(item.amount)}</td>
       </tr>`).join('')
 
     const emailResponse = await fetch('https://api.brevo.com/v3/smtp/email', {
@@ -116,10 +118,11 @@ Deno.serve(async (req: Request) => {
         subject: `Código para anular factura ${request.invoice_number}`,
         htmlContent: `<html><body style="font-family:Arial,sans-serif;color:#18211b">
           <h2>Solicitud para anular una factura pagada</h2>
-          <p><b>Factura:</b> ${escapeHtml(request.invoice_number)}<br/>
+          <p><b>Moneda:</b> ${escapeHtml(request.currency_code)}<br/>
+             <b>Factura:</b> ${escapeHtml(request.invoice_number)}<br/>
              <b>Orden:</b> #${escapeHtml(request.order_number)}<br/>
              <b>Mesa:</b> ${escapeHtml(request.table_label || 'No aplica')}<br/>
-             <b>Total pagado:</b> ${Number(request.amount_paid || 0).toFixed(2)}<br/>
+             <b>Total pagado:</b> ${money(request.amount_paid)}<br/>
              <b>Motivo:</b> ${escapeHtml(reason)}<br/>
              <b>Observación:</b> ${escapeHtml(comment)}<br/>
              <b>Solicitado por:</b> ${escapeHtml(user.email || user.id)}</p>

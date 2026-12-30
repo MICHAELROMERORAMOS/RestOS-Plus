@@ -110,11 +110,11 @@ export default function Topbar({
                 aria-label="Sucursal activa"
               >
                 {locations.map((location) => (
-                  <option key={location.id} value={location.id}>{location.name}</option>
+                  <option key={location.id} value={location.id}>{location.name}{location.currencyCode ? ` · ${location.currencyCode}` : ''}</option>
                 ))}
               </select>
             ) : (
-              <span className="top-branch-name">{activeLocation?.name || 'Sin sucursal'}</span>
+              <span className="top-branch-name">{activeLocation?.name || 'Sin sucursal'}{activeLocation?.currencyCode ? ` · ${activeLocation.currencyCode}` : ''}</span>
             )}
           </div>
         )}
@@ -132,7 +132,7 @@ export default function Topbar({
             >
               <option value="">📍 Entrar a sucursal…</option>
               {locations.map((location) => (
-                <option key={location.id} value={location.id}>{location.name}</option>
+                <option key={location.id} value={location.id}>{location.name}{location.currencyCode ? ` · ${location.currencyCode}` : ''}</option>
               ))}
             </select>
           )}

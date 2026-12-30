@@ -274,7 +274,7 @@ export default function ShiftClosePage() {
                     </div>
                     <div>
                       <small>Ventas</small>
-                      <strong>{formatMoney(item.netSalesTotal)}</strong>
+                      <strong>{item.currencyCode} {formatMoney(item.netSalesTotal, item.currencyCode)}</strong>
                     </div>
                   </div>
                 ))}

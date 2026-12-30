@@ -182,7 +182,7 @@ export default function QuickServicePage({ onStartQuickOrder, onOpenQuickOrder }
                       ◷ {openedAt ? `Abierto a las ${openedAt}` : 'Hora de apertura sin registrar'}
                     </small>
                     {hasSentItems && (
-                      <strong className="table-account-total">{formatMoney(orderTotal(order))}</strong>
+                      <strong className="table-account-total">{formatMoney(orderTotal(order), order.currencyCode)}</strong>
                     )}
                     <span className="table-status">{orderStatus(order)}</span>
                     {responsible && (

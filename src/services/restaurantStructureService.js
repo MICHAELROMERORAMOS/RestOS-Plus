@@ -1,3 +1,4 @@
+import { withCurrency } from '../lib/currency.js'
 import { isSupabaseConfigured, supabase } from '../lib/supabase.js'
 
 function requireSupabase() {
@@ -16,14 +17,14 @@ export async function loadRestaurantStructure(restaurantId, preferredLocationId 
 
   const { data: locations, error: locationsError } = await client
     .from('locations')
-    .select('id,restaurant_id,name,code,address_line1,address_line2,city,country,phone,active,created_at,updated_at')
+    .select('id,restaurant_id,name,code,address_line1,address_line2,city,country,phone,active,created_at,updated_at,location_currencies(location_id,currency_code,revision)')
     .eq('restaurant_id', restaurantId)
     .eq('active', true)
     .order('created_at', { ascending: true })
 
   if (locationsError) throw locationsError
 
-  const availableLocations = (locations || []).map((location) => ({
+  const availableLocations = (locations || []).map((location) => withCurrency({
     id: location.id,
     restaurantId: location.restaurant_id,
     name: location.name,
@@ -34,7 +35,7 @@ export async function loadRestaurantStructure(restaurantId, preferredLocationId 
     country: location.country || '',
     phone: location.phone || '',
     active: location.active,
-  }))
+  }, Array.isArray(location.location_currencies) ? location.location_currencies[0] : location.location_currencies))
 
   const location = availableLocations.find(
     (candidate) => String(candidate.id) === String(preferredLocationId || ''),

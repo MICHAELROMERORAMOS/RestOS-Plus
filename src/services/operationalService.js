@@ -233,6 +233,7 @@ function mapOperationalOrders(payload) {
       serverTotal: asNumber(raw.total),
       refundDue: asNumber(raw.refund_due),
       status: deriveFrontendOrderStatus(raw, rounds),
+      currencyCode: raw.currency_code,
       paymentStatus: raw.payment_status,
       paymentTiming: raw.payment_timing,
       created: asTimestamp(raw.opened_at) || Date.now(),
@@ -688,6 +689,10 @@ export function subscribeOperationalChanges(restaurantId, locationId, onChange) 
   const emit = (table) => (payload) => onChange?.({ ...payload, table: payload.table || table })
 
   channel
+    .on('postgres_changes', {
+      event: 'UPDATE', schema: 'public', table: 'location_currencies',
+      filter: `location_id=eq.${locationId}`,
+    }, emit('location_currencies'))
     .on('postgres_changes', {
       event: '*',
       schema: 'public',

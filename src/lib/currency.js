@@ -1,51 +1,19 @@
-export const CURRENCY_OPTIONS = [
-  { code: 'EUR', name: 'Euro', locale: 'es-ES' },
-  { code: 'COP', name: 'Peso colombiano', locale: 'es-CO' },
-  { code: 'USD', name: 'Dólar estadounidense', locale: 'en-US' },
-  { code: 'GBP', name: 'Libra esterlina', locale: 'en-GB' },
-  { code: 'CAD', name: 'Dólar canadiense', locale: 'en-CA' },
-  { code: 'MXN', name: 'Peso mexicano', locale: 'es-MX' },
-  { code: 'BRL', name: 'Real brasileño', locale: 'pt-BR' },
-  { code: 'ARS', name: 'Peso argentino', locale: 'es-AR' },
-  { code: 'CLP', name: 'Peso chileno', locale: 'es-CL' },
-  { code: 'PEN', name: 'Sol peruano', locale: 'es-PE' },
-]
+import { currencyInfo } from '../../supabase/functions/_shared/money.js'
+export { CURRENCY_OPTIONS, createMoneyFormatter, currencyInfo, formatMoneyValue } from '../../supabase/functions/_shared/money.js'
 
-const currencyByCode = new Map(CURRENCY_OPTIONS.map((currency) => [currency.code, currency]))
-
-export function currencyInfo(code = 'EUR') {
-  const normalized = String(code || 'EUR').toUpperCase()
-  return currencyByCode.get(normalized) || {
-    code: normalized,
-    name: normalized,
-    locale: 'es-ES',
-  }
+export function withCurrency(location, row) {
+  if (!location || !row || row.location_id !== location.id) return location
+  const code = currencyInfo(row.currency_code)?.code
+  if (!code || !Number.isInteger(row.revision) || row.revision <= (location.currencyRevision || 0)) return location
+  return { ...location, currencyCode: code, currencyRevision: row.revision }
 }
 
-export function createMoneyFormatter(code = 'EUR') {
-  const currency = currencyInfo(code)
-
-  try {
-    return new Intl.NumberFormat(currency.locale, {
-      style: 'currency',
-      currency: currency.code,
-      currencyDisplay: 'symbol',
-    })
-  } catch {
-    return new Intl.NumberFormat('es-ES', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })
-  }
-}
-
-export function formatMoneyValue(value, code = 'EUR') {
-  const amount = Number(value || 0)
-  const currency = currencyInfo(code)
-
-  try {
-    return createMoneyFormatter(currency.code).format(amount)
-  } catch {
-    return `${currency.code} ${amount.toFixed(2)}`
-  }
+export function mergeCurrencyRows(current, incoming) {
+  const previous = new Map(current.map(location => [location.id, location]))
+  return incoming.map(location => {
+    const old = previous.get(location.id)
+    return old?.restaurantId === location.restaurantId && old?.currencyRevision > location.currencyRevision
+      ? { ...location, currencyCode: old.currencyCode, currencyRevision: old.currencyRevision }
+      : location
+  })
 }

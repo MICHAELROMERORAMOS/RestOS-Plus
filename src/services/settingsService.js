@@ -20,26 +20,14 @@ export async function loadRestaurantSettings(restaurantId) {
   return data || null
 }
 
-export async function saveRestaurantCurrency(restaurantId, currencyCode) {
-  const client = requireSupabase()
-  const code = String(currencyCode || '').trim().toUpperCase()
-
-  if (!/^[A-Z]{3}$/.test(code)) {
-    throw new Error('Código de moneda inválido.')
-  }
-
-  const { data, error } = await client
-    .from('restaurant_settings')
-    .upsert({
-      restaurant_id: restaurantId,
-      currency_code: code,
-    }, {
-      onConflict: 'restaurant_id',
-    })
-    .select('restaurant_id,currency_code,updated_at')
-    .single()
-
+export async function saveLocationCurrency(locationId, currencyCode, revision) {
+  const { data, error } = await requireSupabase().rpc('set_location_currency', {
+    p_location_id: locationId, p_currency_code: currencyCode, p_revision: revision,
+  })
   if (error) throw error
+  if (data?.location_id !== locationId || data.currency_code !== currencyCode) {
+    throw new Error('No se pudo verificar la moneda de la sucursal.')
+  }
   return data
 }
 

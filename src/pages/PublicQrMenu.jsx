@@ -4,14 +4,8 @@ import { attemptFor, canRequest, cartSummary, createVisitId, readEntry, saveEntr
 import QrAttentionClient from '../components/QrAttentionClient.jsx'
 import { Quantity, Receipt, CartDialog } from '../components/QrOrderDetails.jsx'
 import useQrVisit from './useQrVisit.js'
+import { formatMoneyValue } from '../lib/currency.js'
 import './PublicQrMenu.css'
-
-const safeMoney = (value, currency) => {
-  try {
-    return new Intl.NumberFormat('es-CO', { style: 'currency', currency: currency || 'COP', maximumFractionDigits: 2 })
-      .format(Number(value || 0))
-  } catch { return String(value ?? '') }
-}
 
 export default function PublicQrMenu() {
   const [customerUser, setCustomerUser] = useState(null)
@@ -43,7 +37,7 @@ export default function PublicQrMenu() {
   const service = table && info?.actions?.enabled
   const inMenu = Boolean(menu && (!service || (access && ['order', 'menu'].includes(screen))))
   const authMode = info?.authMode || 'required'
-  const price = value => safeMoney(value, info?.restaurant?.currency)
+  const price = value => formatMoneyValue(value, info?.restaurant?.currency)
   const title = table && [table.zoneName, table.tableName].filter(Boolean).join(' · ')
   const brand = info?.restaurant || {}
   useEffect(() => {
@@ -191,7 +185,7 @@ export default function PublicQrMenu() {
     setOrderError('')
     try {
       const items = summary.items.map(item => ({
-        productId: item.id, quantity: item.quantity, unitPrice: item.price, declaredAllergies: allergySelection,
+        productId: item.id, quantity: item.quantity, currencyCode: info.restaurant.currency, unitPrice: item.price, declaredAllergies: allergySelection,
       }))
       const view = visit.receipt?.token || attempt.current?.view || createVisitId()
       const current = attemptFor(attempt.current, items, view)
@@ -230,7 +224,7 @@ export default function PublicQrMenu() {
   return <main className={'qr-menu' + (ordering && summary.count ? ' with-cart' : '')} style={{ '--qr-brand': color }}>
     <header className="qr-hero">
       {brand.logoUrl && <img className="qr-logo" src={brand.logoUrl} alt="" />}
-      <div><p className="qr-eyebrow">{info.location?.name}</p><h1>{brand.name || 'RestOS+'}</h1>
+      <div><p className="qr-eyebrow">{info.location?.name}{info.restaurant?.currency && ` · ${inStatus && snapshot?.currencyCode || info.restaurant.currency}`}</p><h1>{brand.name || 'RestOS+'}</h1>
         {title && <p className="qr-table-title">{title}</p>}</div>
     </header>
     <div className="qr-content">
@@ -254,7 +248,7 @@ export default function PublicQrMenu() {
         </button>}
       </nav>}
       {inStatus && visit.receipt && !snapshot && !visit.statusError && <p className="qr-table-info" role="status">Actualizando tus pedidos…</p>}
-      {inStatus && (snapshot || !visit.receipt || visit.statusError) && <Receipt snapshot={snapshot} price={price} timezone={brand.timezone}
+      {inStatus && (snapshot || !visit.receipt || visit.statusError) && <Receipt snapshot={snapshot} price={value => formatMoneyValue(value, snapshot?.currencyCode || info.restaurant.currency)} timezone={brand.timezone}
         onRefresh={visit.refreshStatus} error={visit.statusError} />}
       {inMenu && <div id="qr-digital-menu">
         <div className="qr-heading"><div><small>{ordering ? 'ELIGE TUS PRODUCTOS' : 'MENÚ DIGITAL'}</small><h2>Nuestra carta</h2></div>

@@ -87,13 +87,14 @@ function BillingCustomerSummary({ invoice }) {
 }
 
 export default function InvoiceRegisterPage() {
-  const { formatMoney } = useRestaurant()
+  const { formatMoney: money, activeLocation } = useRestaurant()
   const auth = useAuth()
   const restaurantId = auth.userContext?.membership?.restaurant_id
   const [filters, setFilters] = useState({ from: '', to: '', status: 'all' })
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(false)
   const [selected, setSelected] = useState(null)
+  const formatMoney = value => money(value, selected?.currencyCode)
   const [hasSearched, setHasSearched] = useState(false)
 
   async function load(event) {
@@ -110,7 +111,7 @@ export default function InvoiceRegisterPage() {
     setLoading(true)
     setSelected(null)
     try {
-      setRows(await listPaidInvoices(restaurantId, filters))
+      setRows(await listPaidInvoices(restaurantId, activeLocation?.id, filters))
       setHasSearched(true)
     } catch (error) {
       window.alert(error.message)
@@ -187,7 +188,7 @@ export default function InvoiceRegisterPage() {
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id}>
-                    <td><b>{row.invoiceNumber}</b><small>Orden #{row.orderNumber}</small></td>
+                    <td><b>{row.invoiceNumber}</b> <small>{row.currencyCode}</small><small>Orden #{row.orderNumber}</small></td>
                     <td><OriginSummary invoice={row} compact /></td>
                     <td>{new Date(row.issuedAt).toLocaleString('es-CO')}</td>
                     <td>
@@ -196,9 +197,9 @@ export default function InvoiceRegisterPage() {
                         : '—'}
                     </td>
                     <td>{(row.items || []).reduce((total, item) => total + Number(item.quantity || 0), 0)}</td>
-                    <td>{formatMoney(row.subtotal)}</td>
-                    <td>{formatMoney(row.taxTotal)}</td>
-                    <td><b>{formatMoney(row.total)}</b><small>Pagado {formatMoney(row.paidTotal || row.total)}</small></td>
+                    <td>{money(row.subtotal, row.currencyCode)}</td>
+                    <td>{money(row.taxTotal, row.currencyCode)}</td>
+                    <td><b>{money(row.total, row.currencyCode)}</b><small>Pagado {money(row.paidTotal || row.total, row.currencyCode)}</small></td>
                     <td><span className={`badge ${row.voided ? 'danger-badge' : 'ok-badge'}`}>{row.voided ? 'Anulada' : 'Válida'}</span></td>
                     <td><button className="mini" onClick={() => setSelected(row)}>Ver detalle</button></td>
                   </tr>

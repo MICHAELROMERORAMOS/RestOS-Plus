@@ -19,11 +19,12 @@ const REASONS = [
 
 export default function InvoiceVoidPage() {
   const auth = useAuth()
-  const { formatMoney, refreshOperationalData } = useRestaurant()
+  const { formatMoney: money, activeLocation, refreshOperationalData } = useRestaurant()
   const restaurantId = auth.userContext?.membership?.restaurant_id || null
 
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [invoice, setInvoice] = useState(null)
+  const formatMoney = value => money(value, invoice?.currencyCode)
   const [reason, setReason] = useState('')
   const [comment, setComment] = useState('')
   const [requestId, setRequestId] = useState(null)
@@ -61,6 +62,10 @@ export default function InvoiceVoidPage() {
     resetAuthorization()
     try {
       const found = await findPaidInvoiceForVoid(restaurantId, normalized)
+      if (!activeLocation?.id || found.locationId !== activeLocation.id) {
+        setMessage('La factura no pertenece a esta sucursal.')
+        return
+      }
       setInvoice(found)
       setInvoiceNumber(found.invoiceNumber)
     } catch (error) {
@@ -162,7 +167,7 @@ export default function InvoiceVoidPage() {
             <div className="invoice-void-result">
               <div className="row">
                 <div>
-                  <b>{invoice.invoiceNumber}</b>
+                  <b>{invoice.invoiceNumber} · {invoice.currencyCode}</b>
                   <small>{invoice.tableLabel || `Orden #${invoice.orderNumber}`} · {new Date(invoice.issuedAt).toLocaleString()}</small>
                 </div>
                 <span className="badge">PAGADA 100 %</span>

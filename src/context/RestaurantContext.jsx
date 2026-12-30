@@ -11,13 +11,13 @@ import {
 } from '../services/restaurantStructureService.js'
 import { loadMenuCatalog } from '../services/menuService.js'
 import { loadProductInventoryAvailability } from '../services/inventoryService.js'
-import { formatMoneyValue } from '../lib/currency.js'
+import { formatMoneyValue, mergeCurrencyRows, withCurrency } from '../lib/currency.js'
 import { orderBalance, orderPaidTotal, orderTotal } from '../lib/cashAccounts.js'
 import {
   loadRestaurantSettings,
   saveInventoryStockControl,
   saveOperationalBehaviorSettings,
-  saveRestaurantCurrency,
+  saveLocationCurrency,
 } from '../services/settingsService.js'
 import {
   advanceStationRoundRemote,
@@ -307,7 +307,12 @@ function orderIdFromRealtimePayload(payload) {
 
 export function RestaurantProvider({ children }) {
   const auth = useAuth()
-  const [state, setState] = useState(loadInitialState)
+  const [state, setState] = useState(() => {
+    const saved = loadInitialState()
+    if (auth.isDesignMode) return saved
+    return { ...saved, orders: [], sales: 0, settings: { ...saved.settings, currency: null } }
+  })
+  const structureEpoch = useRef(0)
   const operationalRefreshTimer = useRef(null)
   const inventoryRefreshTimer = useRef(null)
   const pendingOperationalOrderIds = useRef(new Set())
@@ -494,9 +499,18 @@ export function RestaurantProvider({ children }) {
     || auth.can('inventory.view')
     || auth.can('inventory.manage')
 
-  const currencyCode = state.settings.currency || 'EUR'
+  const companyCurrency = state.settings.currency
+  const currencyCode = auth.isDesignMode ? companyCurrency : activeLocation?.currencyCode
+  const applyCurrency = useCallback(row => {
+    setLocations(list => {
+      const index = list.findIndex(location => location.id === row?.location_id)
+      const next = withCurrency(list[index], row)
+      return next && next !== list[index] ? list.map((item, i) => i === index ? next : item) : list
+    })
+    setActiveLocation(location => withCurrency(location, row))
+  }, [])
   const formatMoney = useCallback(
-    (value) => formatMoneyValue(value, currencyCode),
+    (value, documentCurrency) => formatMoneyValue(value, documentCurrency || currencyCode),
     [currencyCode],
   )
 
@@ -508,7 +522,7 @@ export function RestaurantProvider({ children }) {
       ...previous,
       settings: {
         ...previous.settings,
-        currency: remoteSettings.currency_code || previous.settings.currency,
+        currency: remoteSettings.currency_code || null,
         allowPager: remoteSettings.pager_enabled !== false,
         splitStations: remoteSettings.separate_kitchen_bar !== false,
         allowIndividualItemReady: remoteSettings.allow_individual_item_ready !== false,
@@ -689,6 +703,15 @@ export function RestaurantProvider({ children }) {
     }
   }, [auth.isDesignMode, restaurantId, activeLocation, applyOperationalSummary])
 
+  const lastCurrency = useRef(null)
+  useEffect(() => {
+    const previous = lastCurrency.current
+    lastCurrency.current = activeLocation
+    if (activeLocation && previous?.id === activeLocation.id && previous.currencyCode !== activeLocation.currencyCode) {
+      void refreshOperationalSummary(activeLocation)
+    }
+  }, [activeLocation, refreshOperationalSummary])
+
   const refreshOperationalOrdersByIds = useCallback(async (orderIds, locationOverride = null) => {
     if (auth.isDesignMode) return { ok: true }
 
@@ -834,6 +857,7 @@ export function RestaurantProvider({ children }) {
 
     if (auth.mode !== 'authenticated' || !restaurantId) return { ok: false }
 
+    const epoch = ++structureEpoch.current
     setOperationalReadyLocationId(null)
     setRemoteLoading(true)
     setRemoteError('')
@@ -852,22 +876,11 @@ export function RestaurantProvider({ children }) {
         loadRestaurantStructure(restaurantId, preferredLocationId),
         loadRestaurantSettings(restaurantId),
       ])
-      let structure = initialStructure
-      setThemeRecord({restaurant_id: restaurantId, extra: remoteSettings?.extra})
-      applyRemoteSettings(remoteSettings)
-
-      setLocations(structure.locations || [])
-      setActiveLocation(structure.location)
-
-      if (structure.location?.id && activeLocationStorageKey) {
-        try {
-          localStorage.setItem(activeLocationStorageKey, structure.location.id)
-        } catch {
-          // Branch preference is non-critical.
-        }
+      if (epoch !== structureEpoch.current) return { ok: false, cancelled: true }
+      const structure = initialStructure
+      if (structure.location && !structure.location.currencyCode) {
+        throw new Error('No se pudo verificar la moneda de esta sucursal. Actualiza la página.')
       }
-
-      applyRemoteStructure(structure)
 
       if (structure.location) {
         const [catalog, operational, availability, tableSessions] = await Promise.all([
@@ -878,12 +891,14 @@ export function RestaurantProvider({ children }) {
             : Promise.resolve({ enforcementEnabled: true, byProduct: {}, generatedAt: null }),
           loadTableOrderSessions(restaurantId, structure.location.id),
         ])
+        if (epoch !== structureEpoch.current) return { ok: false, cancelled: true }
         setProducts(catalog.products)
         setMenuCategories(catalog.categories)
         setMenuStations(catalog.stations)
         setAllergenCatalog(catalog.allergenCatalog || [])
         setInventoryAvailability(availability)
         setTableOrderSessions(tableSessions)
+        applyRemoteStructure(structure)
         applyOperationalOrders(operational.orders, operational.summary)
       } else {
         setProducts([])
@@ -892,17 +907,32 @@ export function RestaurantProvider({ children }) {
         setAllergenCatalog([])
         setInventoryAvailability({ enforcementEnabled: true, byProduct: {}, generatedAt: null })
         setTableOrderSessions([])
+        applyRemoteStructure(structure)
         applyOperationalOrders([])
       }
 
+      if (structure.location?.id && activeLocationStorageKey) {
+        try {
+          localStorage.setItem(activeLocationStorageKey, structure.location.id)
+        } catch {
+          // Branch preference is non-critical.
+        }
+      }
+
+      setThemeRecord({restaurant_id: restaurantId, extra: remoteSettings?.extra})
+      applyRemoteSettings(remoteSettings)
+      setLocations(list => mergeCurrencyRows(list, structure.locations || []))
+      setActiveLocation(previous => previous && structure.location
+        ? mergeCurrencyRows([previous], [structure.location])[0] : structure.location)
       setOperationalReadyLocationId(structure.location?.id || null)
       return { ok: true, location: structure.location, locations: structure.locations || [] }
     } catch (error) {
+      if (epoch !== structureEpoch.current) return { ok: false, cancelled: true }
       const message = error?.message || 'No se pudieron cargar los datos operativos desde Supabase.'
       setRemoteError(message)
       return { ok: false, message }
     } finally {
-      setRemoteLoading(false)
+      if (epoch === structureEpoch.current) setRemoteLoading(false)
     }
   }, [
     auth.isDesignMode,
@@ -1017,6 +1047,10 @@ export function RestaurantProvider({ children }) {
     }
 
     const channel = subscribeOperationalChanges(restaurantId, activeLocation.id, (payload) => {
+      if (payload.table === 'location_currencies') {
+        if (payload.new?.location_id === activeLocation.id) applyCurrency(payload.new)
+        return
+      }
       if (payload.table === 'kitchen_void_requests') {
         setVoidRequestsVersion((version) => version + 1)
         return
@@ -3358,33 +3392,26 @@ export function RestaurantProvider({ children }) {
     updateState((previous) => ({ ...previous, settings: { ...previous.settings, ...patch } }))
   }, [updateState])
 
-  const setCurrency = useCallback(async (currency) => {
-    const code = String(currency || '').trim().toUpperCase()
-    if (!/^[A-Z]{3}$/.test(code)) {
-      return { ok: false, message: 'Código de moneda inválido.' }
-    }
-
+  const setCurrency = useCallback(async (code, expectedRevision) => {
     if (auth.isDesignMode) {
       updateSettings({ currency: code })
       return { ok: true, currency: code }
     }
-
-    if (!restaurantId) {
-      return { ok: false, message: 'No se encontró el restaurante activo.' }
+    if (!activeLocation?.id || !auth.can('settings.manage')) {
+      return { ok: false, message: 'No tienes permiso para cambiar la moneda de esta sucursal.' }
     }
-
-    if (!auth.can('settings.manage')) {
-      return { ok: false, message: 'Tu rol no tiene permiso para cambiar la moneda del restaurante.' }
+    if (activeLocation.currencyRevision !== expectedRevision) {
+      return { ok: false, message: 'La configuración cambió. Revisa la moneda antes de guardar.' }
     }
-
+    if (currencyCode === code) return { ok: true, currency: code }
     try {
-      await saveRestaurantCurrency(restaurantId, code)
-      updateSettings({ currency: code })
+      applyCurrency(await saveLocationCurrency(activeLocation.id, code, expectedRevision))
       return { ok: true, currency: code }
     } catch (error) {
-      return { ok: false, message: error?.message || 'No se pudo guardar la moneda en Supabase.' }
+      return { ok: false, message: ['P0001','42501'].includes(error?.code) ? error.message
+        : 'No se pudo confirmar el cambio. Revisa tu conexión y vuelve a intentarlo.' }
     }
-  }, [auth.isDesignMode, auth.permissions, restaurantId, updateSettings])
+  }, [auth.isDesignMode, auth.permissions, activeLocation, currencyCode, updateSettings, applyCurrency])
 
   const setInventoryStockControl = useCallback(async (enabled) => {
     const nextEnabled = Boolean(enabled)
@@ -3577,7 +3604,8 @@ export function RestaurantProvider({ children }) {
   const value = useMemo(() => ({
     themeRecord: themeRecord?.restaurant_id === restaurantId ? themeRecord : null,
     setThemeRecord,
-    state,
+    state: { ...state, settings: { ...state.settings, currency: currencyCode } },
+    companyCurrency,
     products,
     menuCategories,
     menuStations,

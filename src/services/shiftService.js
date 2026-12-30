@@ -29,6 +29,7 @@ function mapShift(raw) {
   if (!raw) return null
   return {
     id: raw.id,
+    currencyCode: raw.currency_code,
     shiftNumber: Number(raw.shift_number || 0),
     status: raw.status,
     openedAt: toTimestamp(raw.opened_at),

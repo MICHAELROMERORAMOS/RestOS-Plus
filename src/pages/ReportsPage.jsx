@@ -35,11 +35,16 @@ function methodLabel(method) {
 }
 
 export default function ReportsPage() {
-  const { activeLocation, formatMoney } = useRestaurant()
+  const { activeLocation, formatMoney: money, currencyCode } = useRestaurant()
   const [selection, setSelection] = useState(null)
   const [customStart, setCustomStart] = useState('')
   const [customEnd, setCustomEnd] = useState('')
-  const [report, setReport] = useState(null)
+  const [result, setReport] = useState(null)
+  const [selectedCode, setSelectedCode] = useState(null)
+  const report = result?.byCurrency
+    ? result.byCurrency.find(row => row.currencyCode === selectedCode) || result.byCurrency[0]
+    : result
+  const formatMoney = value => money(value, report?.currencyCode)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -61,6 +66,7 @@ export default function ReportsPage() {
     setLoading(true)
     try {
       const data = await loadSalesReport(activeLocation?.id, range.startDate, range.endDate)
+      setSelectedCode(currencyCode)
       setReport(data)
     } catch (err) {
       setError(err?.message || 'No se pudo generar el reporte.')
@@ -145,7 +151,13 @@ export default function ReportsPage() {
         <div className="report-results">
           <div className="report-heading">
             <div><b>Período analizado</b><span>{formatDate(report.startDate)} — {formatDate(report.endDate)}</span></div>
-            <small>{Number(report.tickets || 0)} facturas pagadas</small>
+            {result?.byCurrency?.length > 1 && <label>Moneda del reporte
+              <select value={report.currencyCode} onChange={event => setSelectedCode(event.target.value)}>
+                {result.byCurrency.map(row => <option key={row.currencyCode} value={row.currencyCode}>{row.currencyCode}</option>)}
+              </select>
+              <small>Totales separados por moneda.</small>
+            </label>}
+            <small>{report.currencyCode} · {Number(report.tickets || 0)} facturas pagadas</small>
           </div>
 
           <div className="grid report-kpis">

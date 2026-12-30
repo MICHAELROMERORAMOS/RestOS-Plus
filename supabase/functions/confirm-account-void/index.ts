@@ -1,3 +1,4 @@
+import { formatMoneyValue } from '../_shared/money.js'
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -52,7 +53,7 @@ Deno.serve(async (req: Request) => {
 
     const { auditId } = await req.json()
     if (!auditId) return json({ error: 'Missing audit id.' }, 400)
-    const rows = await rpc(supabaseUrl, secretKey, 'get_account_void_email_internal', { p_audit_id: auditId })
+    const rows = await rpc(supabaseUrl, secretKey, 'void_email_with_currency_internal', { p_audit_id: auditId })
     const audit = Array.isArray(rows) ? rows[0] : rows
     if (!audit) return json({ error: 'Invoice void audit not found.' }, 404)
     if (audit.actor_user_id !== user.id) return json({ error: 'Not authorized for this audit.' }, 403)
@@ -60,7 +61,8 @@ Deno.serve(async (req: Request) => {
     const approvers = await rpc(supabaseUrl, secretKey, 'list_void_approvers_internal', { p_restaurant_id: audit.restaurant_id })
     if (!Array.isArray(approvers) || !approvers.length) return json({ error: 'No owner email is configured.' }, 409)
     const items = Array.isArray(audit.items) ? audit.items : []
-    const itemRows = items.map((item: any) => `<tr><td style="padding:6px 10px;border-bottom:1px solid #ddd">${escapeHtml(item.quantity)} × ${escapeHtml(item.name)}</td><td style="padding:6px 10px;border-bottom:1px solid #ddd;text-align:right">${Number(item.amount || 0).toFixed(2)}</td></tr>`).join('')
+    const money = (value: number) => escapeHtml(formatMoneyValue(value, audit.currency_code))
+    const itemRows = items.map((item: any) => `<tr><td style="padding:6px 10px;border-bottom:1px solid #ddd">${escapeHtml(item.quantity)} × ${escapeHtml(item.name)}</td><td style="padding:6px 10px;border-bottom:1px solid #ddd;text-align:right">${money(item.amount)}</td></tr>`).join('')
 
     const emailResponse = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
@@ -71,12 +73,13 @@ Deno.serve(async (req: Request) => {
         subject: `Factura anulada · ${audit.invoice_number || audit.order_ref}`,
         htmlContent: `<html><body style="font-family:Arial,sans-serif;color:#18211b">
           <h2>Confirmación de factura anulada</h2>
-          <p><b>Factura:</b> ${escapeHtml(audit.invoice_number || audit.order_ref)}<br/>
+          <p><b>Moneda:</b> ${escapeHtml(audit.currency_code)}<br/>
+             <b>Factura:</b> ${escapeHtml(audit.invoice_number || audit.order_ref)}<br/>
              <b>Mesa:</b> ${escapeHtml(audit.table_label || 'No aplica')}<br/>
              <b>Motivo:</b> ${escapeHtml(audit.reason)}<br/>
              <b>Observación:</b> ${escapeHtml(audit.comment)}<br/>
              <b>Ejecutado por:</b> ${escapeHtml(audit.actor_email || user.email || user.id)}<br/>
-             <b>Reembolso pendiente:</b> ${Number(audit.refund_due || 0).toFixed(2)}</p>
+             <b>Reembolso pendiente:</b> ${money(audit.refund_due)}</p>
           <table style="border-collapse:collapse;width:100%;max-width:650px"><tbody>${itemRows}</tbody></table>
         </body></html>`,
       }),

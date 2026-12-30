@@ -295,7 +295,7 @@ export default function DeliveriesPage({ onStartDelivery, onOpenDelivery }) {
 
                   <div className="delivery-card-meta">
                     <span>{orderNumberLabel(order)}</span>
-                    <strong>{formatMoney(orderTotal(order))}</strong>
+                    <strong>{formatMoney(orderTotal(order), order.currencyCode)}</strong>
                     {balance > 0.005 && <small>Saldo {formatMoney(balance)}</small>}
                   </div>
 

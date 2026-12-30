@@ -43,7 +43,7 @@ export default function ProductsPage() {
   const auth = useAuth()
   const {
     locations,
-    currencyCode,
+    companyCurrency: currencyCode,
     formatMoney,
     refreshMenu,
   } = useRestaurant()
@@ -500,7 +500,7 @@ export default function ProductsPage() {
                 </div>
 
                 <div className="menu-product-price-wrap">
-                  <strong className="menu-product-price">{formatMoney(product.basePrice ?? product.price)}</strong>
+                  <strong className="menu-product-price">{formatMoney(product.basePrice ?? product.price, currencyCode)}</strong>
                   <small>Precio general</small>
                 </div>
 
@@ -642,7 +642,7 @@ export default function ProductsPage() {
                         </label>
 
                         <label className="product-branch-price">
-                          <span>Precio específico ({currencyCode})</span>
+                          <span>Precio específico ({location.currencyCode})</span>
                           <input
                             inputMode="decimal"
                             value={config.priceOverride ?? ''}
@@ -652,7 +652,7 @@ export default function ProductsPage() {
                               priceOverride: event.target.value,
                             })}
                           />
-                          <small>Vacío = usa el precio general.</small>
+                          <small>Vacío = usa el importe general{location.currencyCode !== currencyCode ? ' sin convertir la moneda' : ''}.</small>
                         </label>
                       </div>
                     )

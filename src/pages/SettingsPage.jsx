@@ -4,7 +4,7 @@ import { useRestaurant } from '../context/RestaurantContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import QrMenuSettings from '../components/QrMenuSettings.jsx'
 import TableQrManager from '../components/TableQrManager.jsx'
-import { CURRENCY_OPTIONS } from '../lib/currency.js'
+import BranchCurrencySetting from '../components/BranchCurrencySetting.jsx'
 import { loadCompanyProfile, saveCompanyProfile } from '../services/invoiceRegisterService.js'
 import {
   loadBranchStationSettings,
@@ -75,7 +75,6 @@ export default function SettingsPage() {
   const [editingZone, setEditingZone] = useState(null)
   const [editingTable, setEditingTable] = useState(null)
   const [tableSettingsTab, setTableSettingsTab] = useState('register')
-  const [currencySaving, setCurrencySaving] = useState(false)
   const [inventoryControlSaving, setInventoryControlSaving] = useState(false)
   const [operationSaving, setOperationSaving] = useState(false)
   const [stationSettings, setStationSettings] = useState([])
@@ -169,14 +168,6 @@ export default function SettingsPage() {
     } finally {
       setDefaultStationSaving(false)
     }
-  }
-
-  async function changeCurrency(event) {
-    const code = event.target.value
-    setCurrencySaving(true)
-    const result = await setCurrency(code)
-    setCurrencySaving(false)
-    if (!result.ok) window.alert(result.message)
   }
 
   async function changeInventoryControl(event) {
@@ -275,27 +266,8 @@ export default function SettingsPage() {
         <div className="card">
           <h3>Operación</h3>
           <div className="settings-form">
-            <label>
-              <span>Moneda del restaurante</span>
-              <select
-                value={settings.currency || 'EUR'}
-                onChange={changeCurrency}
-                disabled={!canManageSettings || currencySaving}
-              >
-                {CURRENCY_OPTIONS.map((currency) => (
-                  <option key={currency.code} value={currency.code}>
-                    {currency.code} · {currency.name}
-                  </option>
-                ))}
-              </select>
-              <small>
-                {currencySaving
-                  ? 'Guardando en Supabase…'
-                  : canManageSettings
-                    ? 'Se aplica a precios, caja, pagos, reportes y pedidos.'
-                    : 'Solo Owner / usuarios con settings.manage pueden cambiarla.'}
-              </small>
-            </label>
+            <BranchCurrencySetting key={activeLocation?.id} branch={activeLocation} code={settings.currency}
+              canManage={canManageSettings && !remoteLoading} onSave={setCurrency} />
 
             <label className="toggle-row operational-setting-row">
               <span>
@@ -364,7 +336,7 @@ export default function SettingsPage() {
             <div className="row"><b>Base de datos</b><span className="badge ok-badge">Supabase · conectado</span></div>
             <div className="row"><b>Sucursal operativa</b><span className="badge">{activeLocation?.name || (remoteLoading ? 'Cargando…' : 'Sin sucursal')}</span></div>
             <div className="row"><b>Mesas / zonas</b><span className={`badge ${!remoteError ? 'ok-badge' : ''}`}>{remoteError ? 'Error de sincronización' : 'Guardado en Supabase'}</span></div>
-            <div className="row"><b>Moneda</b><span className="badge ok-badge">{settings.currency || 'EUR'} · Supabase</span></div>
+            <div className="row"><b>Moneda</b><span className="badge ok-badge">{settings.currency || '—'} · Supabase</span></div>
             <div className="row"><b>Usuarios y login</b><span className={`badge ${auth.isSupabaseConfigured ? 'ok-badge' : ''}`}>{auth.isSupabaseConfigured ? 'Cliente configurado' : 'Pendiente .env'}</span></div>
             <div className="row"><b>Aprobación de usuarios</b><span className="badge">Por rol y membresía</span></div>
           </div>

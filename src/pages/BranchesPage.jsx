@@ -354,8 +354,8 @@ export default function BranchesPage() {
           <small>{restaurant.activeLocation?.code || 'Sin código'}</small>
         </div>
         <div className="card stat">
-          <span className="label">Moneda empresa</span>
-          <strong>{company?.currencyCode || restaurant.currencyCode || '—'}</strong>
+          <span className="label">Moneda de la sucursal activa</span>
+          <strong>{restaurant.currencyCode || '—'}</strong>
           <small>{company?.timezone || 'Zona horaria no configurada'}</small>
         </div>
       </div>
@@ -417,6 +417,7 @@ export default function BranchesPage() {
                     <div><span>Dirección</span><b>{[branch.addressLine1, branch.city, branch.country].filter(Boolean).join(' · ') || 'Sin configurar'}</b></div>
                     <div><span>Teléfono</span><b>{branch.phone || '—'}</b></div>
                     <div><span>Usuarios con acceso</span><b>{Number(branch.assignedUsers || 0)}</b></div>
+                    <div><span>Moneda</span><b>{(isCurrent ? restaurant.currencyCode : branch.currencyCode) || '—'}</b></div>
                     <div><span>Pedidos activos</span><b>{Number(branch.openOrders || 0)}</b></div>
                     <div>
                       <span>Prefijo facturas</span>

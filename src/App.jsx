@@ -347,12 +347,15 @@ function MainApplication() {
       {activeScope === 'branch' && !auth.isDesignMode && restaurant.activeLocation?.id &&
         !['tables', 'qr-orders'].includes(activeView) && accessibleItems.some(item => item.id === 'qr-orders') &&
         <QrStaffNotice key={restaurant.activeLocation.id} locationId={restaurant.activeLocation.id} onOpen={() => navigate('qr-orders')} />}
-      {activePage}
+      <React.Fragment key={activeScope === 'branch' ? restaurant.activeLocation?.id : 'central'}>
+        {activePage}
+      </React.Fragment>
     </AppShell>
   )
 }
 
 function AuthenticatedApplication() {
+  const auth = useAuth()
   const platformSurface = isPlatformAdminSurface()
 
   useEffect(() => {
@@ -372,7 +375,7 @@ function AuthenticatedApplication() {
   }
 
   return (
-    <RestaurantProvider>
+    <RestaurantProvider key={`${auth.userContext?.id || auth.mode}:${auth.userContext?.membership?.restaurant_id || ''}`}>
       <MainApplication />
     </RestaurantProvider>
   )

@@ -21,7 +21,7 @@ function modeLabel(order, tableLabel) {
 export default function DeliveredOrderModal({
   orders,
   onClose,
-  formatMoney,
+  formatMoney: money,
   tableLabelFor,
   loading = false,
   hasMore = false,
@@ -37,11 +37,12 @@ export default function DeliveredOrderModal({
         {!orders.length && loading ? <div className="empty-block">Cargando historial…</div> : !orders.length ? <div className="empty-block">No hay pedidos entregados todavía.</div> : (
           <div className="list delivered-history-list">
             {orders.map((order) => {
+              const formatMoney = value => money(value, order.currencyCode)
               const items = deliveredItems(order)
               const paid = orderPaidTotal(order)
               return <article className="card" key={order.id}>
                 <div className="section-title">
-                  <div><h4>{modeLabel(order, tableLabelFor?.(order))}</h4><small>{orderNumberLabel(order)}{order.invoiceNumber ? ` · Factura ${order.invoiceNumber}` : ''}</small></div>
+                  <div><h4>{modeLabel(order, tableLabelFor?.(order))}</h4><small>{order.currencyCode} · {orderNumberLabel(order)}{order.invoiceNumber ? ` · Factura ${order.invoiceNumber}` : ''}</small></div>
                   <small>{order.closedAt ? new Date(order.closedAt).toLocaleString('es-CO') : ''}</small>
                 </div>
                 <div className="list">

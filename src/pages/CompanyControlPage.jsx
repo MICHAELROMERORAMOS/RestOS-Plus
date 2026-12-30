@@ -95,7 +95,7 @@ export default function CompanyControlPage({ onNavigate, onEnterBranch }) {
                 <span>📍</span>
                 <div>
                   <b>{location.name}</b>
-                  <small>{location.code || 'Sin código'}{location.city ? ` · ${location.city}` : ''}</small>
+                  <small>{location.currencyCode} · {location.code || 'Sin código'}{location.city ? ` · ${location.city}` : ''}</small>
                 </div>
                 <strong>Entrar ›</strong>
               </button>
