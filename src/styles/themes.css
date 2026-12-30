@@ -1,0 +1,39 @@
+@media screen {
+  .app[data-theme]:not([data-theme=original]) :is(.main,.content-scroll,.content) {background:var(--bg)!important}
+  .app[data-theme]:not([data-theme=original]) :is(.side,.tv) {background:var(--side)!important}
+  .app[data-theme]:not([data-theme=original]) .nav button.active {background:var(--highlight)!important;color:#101820!important}
+  .app[data-theme]:not([data-theme=original]) :is(.btn.primary,.seg.active,.auth-btn:not(.secondary)) {background:var(--brand)!important;color:white!important}
+  .app[data-theme]:not([data-theme=original]) :is(.top,.settings-section-toggle,.card,.modal-card) {
+    border-color:color-mix(in srgb,var(--brand) 23%,white);
+  }
+  .app[data-theme]:not([data-theme=original]) :is(.settings-section-icon,.settings-section[open] .settings-section-toggle,.top) {
+    background:color-mix(in srgb,var(--brand) 8%,white)!important;color:var(--brand)
+  }
+  .app[data-theme]:not([data-theme=original]) :is(.product,.table.free,.card,.modal-card) {
+    --ink:#19232e;--muted:#526171;
+    box-shadow:0 4px 16px color-mix(in srgb,var(--side) 9%,transparent);
+  }
+  .app[data-night=true] :is(.top,.settings-section .settings-section-toggle,.settings-section[open] .settings-section-toggle) {
+    background:var(--side)!important;color:white!important;--ink:white;--muted:#dbe4ed
+  }
+  .app[data-night=true] .settings-section-copy :is(b,small),
+  .app[data-night=true] .top h1,
+  .app[data-night=true] .hero :is(h1,h2,p) {color:white!important}
+  .app[data-night=true] .hero {background:var(--side);padding:14px;border-radius:14px}
+  .app[data-theme=contrast] :is(.card,.btn,.settings-section,.product,.table) {border:2px solid var(--highlight)}
+}
+.appearance {min-width:0;margin:0;padding:0;border:0;font-size:14px}
+.appearance legend {font-weight:750;margin-bottom:10px}
+.theme-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(136px,100%),1fr));gap:10px;margin:16px 0}
+.theme-options button,.appearance .seg {border:2px solid var(--line);border-radius:12px;padding:8px;background:white;color:#1c2936;font-weight:700;min-height:44px}
+.theme-options button span {display:flex;align-items:end;justify-content:end;gap:4px;padding:7px;height:46px;border-radius:6px;margin-bottom:7px}
+.theme-options i {width:24%;height:10px;border-radius:4px}
+.appearance button[aria-pressed=true] {border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,white)}
+.appearance button:focus-visible {outline:3px solid #2878c6;outline-offset:2px}
+.theme-actions,.theme-sample {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.theme-actions button {min-height:44px;overflow-wrap:anywhere;max-width:100%}
+.theme-sample {padding:16px;border-left:clamp(12px,4vw,48px) solid;border-radius:14px;margin-bottom:16px;justify-content:space-between}
+.theme-sample span {padding:10px;border-radius:9px;color:white;font-weight:700}
+.theme-sample div {background:white;color:#19232e;flex:1 0 100%;padding:12px;border-radius:9px;display:flex;justify-content:space-between;flex-wrap:wrap}
+.theme-sample b {color:#924600}
+.theme-sample div:last-child b {color:#11653b}

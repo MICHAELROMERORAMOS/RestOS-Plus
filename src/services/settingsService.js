@@ -83,3 +83,17 @@ export async function saveOperationalBehaviorSettings(restaurantId, {
   if (error) throw error
   return data
 }
+
+// Compare the previous JSON so concurrent edits cannot overwrite other settings.
+export async function saveAppearance(restaurantId, previous, extra) {
+  const table = requireSupabase().from('restaurant_settings')
+  const request = previous === undefined
+    ? table.insert({restaurant_id: restaurantId, extra})
+    : table.update({extra}).eq('restaurant_id', restaurantId)
+  if (previous === null) request.is('extra', null)
+  else if (previous !== undefined) request.eq('extra', JSON.stringify(previous))
+  const {data, error} = await request.select('restaurant_id,extra').maybeSingle()
+  if (error?.code === '23505' || (!error && !data)) throw Error('La configuración cambió. Recarga antes de guardar.')
+  if (error) throw Error('No se pudo guardar. Revisa la conexión y tus permisos e intenta de nuevo.')
+  return data
+}

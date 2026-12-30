@@ -29,6 +29,8 @@ import SettingsPage from './pages/SettingsPage.jsx'
 import QrOrdersPage from './pages/QrOrdersPage.jsx'
 import QrStaffNotice from './components/QrStaffNotice.jsx'
 import './styles/global.css'
+import './styles/themes.css'
+import { resolveTheme } from './lib/themes.js'
 import { isLegacyPlatformPath, isPlatformAdminSurface } from './lib/appSurface.js'
 
 function MainApplication() {
@@ -320,6 +322,7 @@ function MainApplication() {
 
   return (
     <AppShell
+      theme={resolveTheme(restaurant.themeRecord?.extra, activeScope === 'branch' && restaurant.activeLocation?.id)}
       navItems={visibleItems}
       activeView={activeView}
       onNavigate={navigate}

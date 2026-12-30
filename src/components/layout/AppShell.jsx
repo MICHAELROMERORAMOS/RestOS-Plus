@@ -14,6 +14,7 @@ function loadSidebarPreference() {
 }
 
 export default function AppShell({
+  theme,
   children,
   navItems,
   activeView,
@@ -56,7 +57,11 @@ export default function AppShell({
       : (activeLocation?.name || 'Sucursal')
 
   return (
-    <div className={`app ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
+    <div data-theme={theme.id} data-night={theme.dark}
+      style={theme.id === 'original' ? undefined : {
+        '--side': theme.side, '--brand': theme.brand, '--bg': theme.bg, '--highlight': theme.accent,
+      }}
+      className={`app ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
       <Sidebar
         items={navItems}
         activeView={activeView}

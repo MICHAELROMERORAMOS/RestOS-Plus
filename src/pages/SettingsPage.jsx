@@ -1,3 +1,4 @@
+import Appearance from '../components/Appearance.jsx'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -39,7 +40,7 @@ function SettingsSection({
 
 export default function SettingsPage() {
   const {
-    state,
+    themeRecord, setThemeRecord, state,
     addZone, updateZone, deleteZone,
     addTable, updateTable, deleteTable,
     activeLocation, remoteLoading, remoteError,
@@ -250,6 +251,13 @@ export default function SettingsPage() {
     <section className="view active">
       <div className="hero"><div><h2>Configuración</h2><p>Restaurante, operación, salones/áreas, mesas, pagos e integraciones.</p></div></div>
       <div className="settings-compact-grid">
+        {canManageSettings && (
+          <SettingsSection title="Apariencia" description="Tema de la empresa y de esta sucursal." icon="🎨">
+            {themeRecord ? <Appearance key={companyRestaurantId + ':' + activeLocation?.id}
+              record={themeRecord} onSaved={setThemeRecord} location={activeLocation} />
+              : <p role="status">{remoteError || 'Cargando apariencia…'}</p>}
+          </SettingsSection>
+        )}
         <SettingsSection
           title="Menú QR público"
           description="Publicación y enlace del menú digital de esta sucursal."

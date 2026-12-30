@@ -500,6 +500,7 @@ export function RestaurantProvider({ children }) {
     [currencyCode],
   )
 
+  const [themeRecord, setThemeRecord] = useState(null)
   const applyRemoteSettings = useCallback((remoteSettings) => {
     if (!remoteSettings) return
 
@@ -852,6 +853,7 @@ export function RestaurantProvider({ children }) {
         loadRestaurantSettings(restaurantId),
       ])
       let structure = initialStructure
+      setThemeRecord({restaurant_id: restaurantId, extra: remoteSettings?.extra})
       applyRemoteSettings(remoteSettings)
 
       setLocations(structure.locations || [])
@@ -3573,6 +3575,8 @@ export function RestaurantProvider({ children }) {
   }, [state.orders])
 
   const value = useMemo(() => ({
+    themeRecord: themeRecord?.restaurant_id === restaurantId ? themeRecord : null,
+    setThemeRecord,
     state,
     products,
     menuCategories,
@@ -3665,7 +3669,7 @@ export function RestaurantProvider({ children }) {
     orderPaidTotal,
     orderBalance,
   }), [
-    state, products, menuCategories, menuStations, allergenCatalog, locations, activeLocation, switchLocation, remoteLoading, operationalReadyLocationId, remoteError,
+    themeRecord, restaurantId, state, products, menuCategories, menuStations, allergenCatalog, locations, activeLocation, switchLocation, remoteLoading, operationalReadyLocationId, remoteError,
     operationalSummary, voidRequestsVersion, tableOrderSessions, tableDrafts, inventoryAvailability,
     orderAllergies, saveCurrentOrderAllergies,
     refreshMenu, refreshInventoryAvailability, refreshRemoteData, refreshOperationalData, refreshOperationalOrdersByIds,
