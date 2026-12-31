@@ -1,8 +1,9 @@
 import ModalFrame from '../components/ModalFrame.jsx'
 import { Feedback } from '../components/Feedback.jsx'
-import { showMessage, notify } from '../lib/userFeedback.js'
+import { clearScopedToasts, showMessage, notify } from '../lib/userFeedback.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import SplitBillModal from '../components/payments/SplitBillModal.jsx'
+import CashierOrderReview, { CheckoutOrderDetails, ViewOrderButton } from '../components/payments/CashierOrderReview.jsx'
 import PaymentMethodPicker, { paymentMethodLabel } from '../components/payments/PaymentMethodPicker.jsx'
 import InvoiceCustomerFields, {
   invoiceCustomerFromOrders,
@@ -10,7 +11,7 @@ import InvoiceCustomerFields, {
 } from '../components/payments/InvoiceCustomerFields.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useRestaurant } from '../context/RestaurantContext.jsx'
-import { cashAccounts, orderBalance } from '../lib/cashAccounts.js'
+import { cashAccounts, cashReviewKey, orderBalance } from '../lib/cashAccounts.js'
 import { quickServiceIdentity } from '../lib/quickOrderIdentity.js'
 import { orderNumberLabel } from '../lib/orderNumber.js'
 import {
@@ -57,7 +58,8 @@ export default function CashierPage() {
   const canRequestUnpaidVoid = auth.can('orders.void.request_unpaid')
   const manualQuickIdentity = state.settings.allowPager !== false
 
-  const [splitGroupKey, setSplitGroupKey] = useState(null)
+  const [reviewKey, setReviewKey] = useState(null)
+  const [splitSelection, setSplitSelection] = useState(null)
   const [chargeGroupKey, setChargeGroupKey] = useState(null)
   const [chargeAmount, setChargeAmount] = useState('')
   const [chargeMethod, setChargeMethod] = useState('card')
@@ -80,7 +82,7 @@ export default function CashierPage() {
 
   const groups = useMemo(() => cashAccounts(state.orders).map((group) => {
     const order = group.orders[0]
-    const label = orderNumberLabel(order)
+    const label = group.orders.length > 1 ? `${group.orders.length} órdenes` : orderNumberLabel(order)
     let tableText = label
     if (group.tableIds.length) {
       tableText = `${group.tableIds.map((id) => tableLabel(id)).join(' + ')} · ${label}`
@@ -89,15 +91,30 @@ export default function CashierPage() {
     } else if (order.mode === 'quick') {
       tableText = `Servicio rápido · ${quickServiceIdentity(order, { manual: manualQuickIdentity })} · ${label}`
     }
-    return { ...group, tableText }
+    return { ...group, tableText, reviewKey: cashReviewKey(group) }
   }), [state.orders, tableLabel, manualQuickIdentity])
 
-  const splitGroup = splitGroupKey
-    ? groups.find((group) => group.key === splitGroupKey) || null
+  const reviewGroup = reviewKey ? groups.find(group => group.reviewKey === reviewKey) : null
+  const reviewClosed = reviewKey && !reviewGroup
+  const accountNotice = 'cashier:review:' + activeLocation?.id
+  useEffect(() => {
+    if (reviewClosed) {
+      setReviewKey(null)
+      notify('La cuenta cambió o ya se cerró. Revisa el listado de caja.', { tone: 'info', scope: accountNotice })
+    } else if (reviewKey || chargeGroupKey || splitSelection || refundGroupKey || voidRequestGroupKey) {
+      clearScopedToasts(accountNotice)
+    }
+  }, [reviewKey, reviewClosed, chargeGroupKey, splitSelection, refundGroupKey, voidRequestGroupKey, accountNotice])
+
+  // One payment can settle a single order in a joined bill. Keep the remaining
+  // orders available, but never carry the split over to a new table occupant.
+  const splitGroup = splitSelection
+    ? groups.find(group => group.key === splitSelection.key && !group.refundPending
+      && group.orders.every(order => splitSelection.ids.has(order.serverId || order.id)))
     : null
 
   const chargeGroup = chargeGroupKey
-    ? groups.find((group) => group.key === chargeGroupKey) || null
+    ? groups.find((group) => group.reviewKey === chargeGroupKey && !group.refundPending) || null
     : null
 
   const voidRequestGroup = voidRequestGroupKey
@@ -105,8 +122,14 @@ export default function CashierPage() {
     : null
 
   const refundGroup = refundGroupKey
-    ? groups.find((group) => group.key === refundGroupKey) || null
+    ? groups.find((group) => group.reviewKey === refundGroupKey && group.refundPending) || null
     : null
+
+  useEffect(() => {
+    if (splitSelection && !splitGroup) setSplitSelection(null)
+    if (chargeGroupKey && !chargeGroup) setChargeGroupKey(null)
+    if (refundGroupKey && !refundGroup) setRefundGroupKey(null)
+  }, [splitSelection, splitGroup, chargeGroupKey, chargeGroup, refundGroupKey, refundGroup])
 
   const latestRequestByLine = useMemo(() => {
     const map = new Map()
@@ -173,7 +196,8 @@ export default function CashierPage() {
   }
 
   function chargeFull(group) {
-    setChargeGroupKey(group.key)
+    setReviewKey(null)
+    setChargeGroupKey(group.reviewKey)
     setChargeAmount(money(group.balance))
     setChargeMethod('card')
     setChargeLabel('Cuenta completa.')
@@ -181,11 +205,17 @@ export default function CashierPage() {
   }
 
   function chargeCustom(group) {
-    setChargeGroupKey(group.key)
+    setReviewKey(null)
+    setChargeGroupKey(group.reviewKey)
     setChargeAmount(money(group.balance / 2))
     setChargeMethod('card')
     setChargeLabel('Pago por importe.')
     setChargeInvoiceCustomer(invoiceCustomerFromOrders(group.orders))
+  }
+
+  function openSplit(group) {
+    setReviewKey(null)
+    setSplitSelection({ key: group.key, ids: new Set(group.orders.map(order => order.serverId || order.id)) })
   }
 
   function closeCharge() {
@@ -195,7 +225,7 @@ export default function CashierPage() {
   }
 
   async function confirmPayment() {
-    if (!chargeGroup) return
+    if (!chargeGroup || chargeBusy) return
 
     const amount = Number(String(chargeAmount).replace(',', '.'))
     if (!Number.isFinite(amount) || amount <= 0) return showMessage('Introduce un importe válido.')
@@ -216,7 +246,8 @@ export default function CashierPage() {
   }
 
   function openRefund(group) {
-    setRefundGroupKey(group.key)
+    setReviewKey(null)
+    setRefundGroupKey(group.reviewKey)
     setRefundMethod('cash')
     setRefundReference('')
     setRefundNote('')
@@ -329,11 +360,11 @@ export default function CashierPage() {
       <div className="hero">
         <div>
           <h2>Caja · Cobrar cuentas</h2>
-          <p>Cobra mesas, servicios rápidos y domicilios; la factura puede quedar a consumidor final o a nombre del cliente.</p>
+          <p>Revisa el pedido y el saldo de cada cuenta antes de cobrar.</p>
         </div>
       </div>
 
-      <div className="card">
+      <div className="card cashier-accounts">
         <div className="list cashier-groups">
           {groups.length ? groups.map((group) => {
             const unpaid = group.paid <= 0.005 && group.refundDue <= 0.005
@@ -343,27 +374,25 @@ export default function CashierPage() {
               <div className="row cashier-row cashier-group-row" key={group.key}>
                 <div className="cashier-account-copy">
                   <b>{group.tableText}</b>
-                  <small>
-                    Cuenta única · {group.orders.length} {group.orders.length === 1 ? 'orden interna' : 'órdenes internas'}
-                    {' · '}Total {formatMoney(group.total)} · Pagado {formatMoney(group.paid)}
-                  </small>
-                  {refundPending && <span className="void-request-state rejected">Reembolso pendiente {formatMoney(group.refundDue)}</span>}
+                  <small>Total {formatMoney(group.total)} · Pagado {formatMoney(group.paid)}</small>
+                  <div className="cashier-account-preview">
+                    <strong>{refundPending ? 'Reembolso' : 'Saldo'} {formatMoney(refundPending ? group.refundDue : group.balance)}</strong>
+                    <ViewOrderButton group={group} onClick={() => setReviewKey(group.reviewKey)} />
+                  </div>
                 </div>
 
                 <div className="cash-actions">
                   {refundPending ? (
-                    <>
-                      <strong>Reembolso {formatMoney(group.refundDue)}</strong>
-                      <button className="btn danger-outline" onClick={() => openRefund(group)}>
-                        Procesar reembolso
-                      </button>
-                    </>
+                    <button className="btn danger-outline" onClick={() => openRefund(group)}>
+                      Procesar reembolso
+                    </button>
                   ) : (
                     <>
-                      <strong>Saldo {formatMoney(group.balance)}</strong>
                       <button className="btn" onClick={() => chargeCustom(group)}>Pago por importe</button>
-                      <button className="btn" onClick={() => setSplitGroupKey(group.key)}>Dividir cuenta</button>
-                      <button className="btn primary" onClick={() => chargeFull(group)}>Cobrar todo</button>
+                      <button className="btn" onClick={() => openSplit(group)}>Dividir cuenta</button>
+                      <button className="btn primary" onClick={() => chargeFull(group)}>
+                        {unpaid ? 'Cobrar todo' : 'Cobrar saldo'}
+                      </button>
 
                       {unpaid && canRequestUnpaidVoid && (
                         <button className="btn danger-outline" onClick={() => openVoidRequest(group)}>
@@ -380,6 +409,18 @@ export default function CashierPage() {
         </div>
       </div>
 
+      {reviewGroup && (
+        <CashierOrderReview
+          group={reviewGroup}
+          formatMoney={formatMoney}
+          onClose={() => setReviewKey(null)}
+          onFull={() => chargeFull(reviewGroup)}
+          onCustom={() => chargeCustom(reviewGroup)}
+          onSplit={() => openSplit(reviewGroup)}
+          onRefund={() => openRefund(reviewGroup)}
+        />
+      )}
+
       {refundGroup && (
         <ModalFrame className="modal open payment-checkout-modal" onClick={closeRefund}>
           <div className="modal-card cashier-payment-modal payment-checkout-card" onClick={(event) => event.stopPropagation()}>
@@ -392,6 +433,7 @@ export default function CashierPage() {
               <button className="payment-close" disabled={refundBusy} onClick={closeRefund}>×</button>
             </div>
 
+            <CheckoutOrderDetails orders={refundGroup.orders} formatMoney={formatMoney} />
             <Feedback tone="warning" className="cashier-refund-notice">
               Registra esta operación únicamente después de devolver realmente el dinero al cliente.
               Al completarla, el reembolso dejará de bloquear el cierre de turno.
@@ -467,6 +509,7 @@ export default function CashierPage() {
               <div><span>Ya pagado</span><strong>{formatMoney(chargeGroup.paid)}</strong></div>
               <div className="balance"><span>Saldo pendiente</span><strong>{formatMoney(chargeGroup.balance)}</strong></div>
             </div>
+            <CheckoutOrderDetails orders={chargeGroup.orders} formatMoney={formatMoney} />
 
             <div className="payment-checkout-section">
               <div className="payment-checkout-section-head">
@@ -507,7 +550,7 @@ export default function CashierPage() {
             </div>
 
             <div className="payment-checkout-footer">
-              <button className="btn payment-split-button" type="button" disabled={chargeBusy} onClick={() => { closeCharge(); setSplitGroupKey(chargeGroup.key) }}>
+              <button className="btn payment-split-button" type="button" disabled={chargeBusy} onClick={() => { closeCharge(); openSplit(chargeGroup) }}>
                 ✂ Dividir cuenta
               </button>
               <div className="payment-confirm-summary">
@@ -526,8 +569,9 @@ export default function CashierPage() {
         <SplitBillModal
           orders={splitGroup.orders}
           tableText={splitGroup.tableText}
+          orderDetails={<CheckoutOrderDetails orders={splitGroup.orders} formatMoney={formatMoney} />}
           initialInvoiceCustomer={invoiceCustomerFromOrders(splitGroup.orders)}
-          onClose={() => setSplitGroupKey(null)}
+          onClose={() => setSplitSelection(null)}
         />
       )}
 

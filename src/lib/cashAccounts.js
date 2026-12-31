@@ -20,6 +20,18 @@ export function orderBalance(order) {
   return Math.max(0, orderTotal(order) - orderPaidTotal(order))
 }
 
+// A table number can be reused while a cashier is still reviewing the previous bill.
+// Match the actual orders, independently of refresh order or additional rounds.
+export function cashReviewKey(group) {
+  return JSON.stringify([group.key, group.orders.map(order => order.serverId || order.id).sort()])
+}
+
+export function cashLineAmount(item) {
+  if (item.voided) return 0
+  if (item.lineTotal != null && Number.isFinite(Number(item.lineTotal))) return Number(item.lineTotal)
+  return Number(item.quantity || 0) * Number(item.price || 0)
+}
+
 const modes = ['table', 'quick', 'delivery']
 const closed = ['closed', 'cancelled', 'merged']
 

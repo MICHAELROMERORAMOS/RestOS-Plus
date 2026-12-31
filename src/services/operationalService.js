@@ -157,6 +157,7 @@ function mapOperationalOrders(payload) {
         stationId: item.station_id,
         name: item.product_name,
         price: asNumber(item.unit_price),
+        lineTotal: item.line_total == null ? null : Number(item.line_total),
         taxRate: asNumber(item.tax_rate),
         station: preparationStationMeta(item.station_type).value,
         quantity: asNumber(item.quantity),

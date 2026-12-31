@@ -17,6 +17,7 @@ export default function SplitBillModal({
   onAccountPaid,
   beforePayment,
   deliveryCourierSection,
+  orderDetails,
 }) {
   const { recordPayments, formatMoney } = useRestaurant()
   const [mode, setMode] = useState('choose')
@@ -228,6 +229,7 @@ export default function SplitBillModal({
           <div><span>Pagado</span><strong>{formatMoney(paid)}</strong></div>
           <div className="balance"><span>Pendiente</span><strong>{formatMoney(balance)}</strong></div>
         </div>
+        {orderDetails}
 
         {lastInvoices.length > 0 && (
           <Feedback tone="success" className="split-payment-success">

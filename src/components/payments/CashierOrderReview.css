@@ -1,0 +1,91 @@
+.cashier-accounts .cashier-group-row {align-items:center;gap:14px;min-width:0}
+.cashier-accounts .cashier-account-copy {flex:1 0 270px;min-width:0;overflow-wrap:anywhere}
+.cashier-account-copy>b,.cash-review-card h3 {text-wrap:balance}
+.cashier-accounts .cashier-account-copy small {color:#53645d;line-height:1.45}
+.cashier-account-preview {display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.cashier-account-preview strong {font-variant-numeric:tabular-nums}
+.cash-view-order,.cash-order-disclosure summary {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
+  color:var(--brand);background:#f1f5f3;background:color-mix(in srgb,var(--brand) 7%,white);
+  border:1px solid var(--line);border-radius:12px;padding:8px 13px;font-size:14px;font-weight:800;
+  cursor:pointer;white-space:nowrap;touch-action:manipulation;
+}
+.cash-view-order:hover,.cash-order-disclosure summary:hover {border-color:var(--brand)}
+.cashier-accounts .cash-actions {flex:1 1 540px}
+.cashier-accounts .cash-actions .btn {min-height:44px}
+.cash-order-disclosure {margin:16px 24px}
+.cash-order-disclosure summary {width:100%;list-style:none;justify-content:flex-start}
+.cash-order-disclosure summary::-webkit-details-marker {display:none}
+.cash-order-disclosure summary::after {
+  content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;
+  transform:rotate(45deg);margin:0 4px 4px auto;
+}
+.cash-order-disclosure[open] summary::after {transform:rotate(225deg);margin-bottom:-4px}
+.cash-order-disclosure[open] .cash-order-lines {margin-top:12px}
+
+.modal.open.cash-review {overscroll-behavior:contain;align-items:center}
+.modal.cash-review.open>.modal-card.cash-review-card {
+  display:flex;flex-direction:column;min-width:0;width:min(620px,100%);padding:0;margin:0;
+  max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);overflow-y:auto;
+  color:#18251f;background:white;overflow-wrap:anywhere;
+}
+.cash-review-card .payment-checkout-header {align-items:center;gap:12px;padding:18px 22px;flex:none}
+.cash-review-card .payment-checkout-header h3 {margin:4px 0 0;font-size:19px;line-height:1.3;max-height:4em;overflow:auto}
+.cash-review-card .payment-close {width:44px;height:44px;flex:none;color:var(--brand)}
+.cash-review-body {min-height:128px;overflow-y:auto;overscroll-behavior:contain;padding:18px 22px}
+.cash-order-lines,.cash-order-lines section {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.cash-order-lines {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cash-order-lines h4 {font-size:15px;margin:0}
+.cash-round {border:1px solid var(--line);border-radius:15px;background:white;overflow:hidden}
+.cash-round h5 {
+  margin:0;padding:10px 14px;color:var(--brand);background:#f1f5f3;
+  background:color-mix(in srgb,var(--brand) 6%,white);
+  font-size:12px;font-weight:850;letter-spacing:.045em;text-transform:uppercase;
+}
+.cash-round ul {list-style:none;margin:0;padding:0 14px}
+.cash-round li {padding:12px 0;line-height:1.38}
+.cash-round li+li {border-top:1px solid var(--line)}
+.cash-line-heading {display:flex;align-items:baseline;gap:12px;justify-content:space-between;font-size:15px;color:#172822}
+.cash-line-heading span {color:var(--brand)}
+.cash-line-heading strong {flex:none;max-width:45%;text-align:right}
+.cash-round small {display:block;margin-top:4px;font-size:13px;color:#53645d}
+.cash-line-note {font-size:13px;white-space:pre-wrap;margin:7px 0 0;padding-left:9px;border-left:3px solid var(--line);color:#384c43}
+.cash-voided .cash-line-heading b {text-decoration:line-through;color:#64726c}
+.cash-voided .cash-line-heading strong {color:#983735;font-size:13px}
+.cash-review-card footer {padding:14px 22px 20px;border-top:1px solid var(--line);flex:none}
+.cash-review-totals {display:grid;gap:6px;margin-bottom:16px;font-variant-numeric:tabular-nums}
+.cash-review-totals>div {display:flex;gap:12px;justify-content:space-between;color:#43574e;font-size:14px}
+.cash-review-totals strong {text-align:right}
+.cash-review-totals .cash-review-balance {font-size:18px;color:var(--brand);font-weight:850}
+.cash-review-actions {display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.cash-review-card footer .btn {min-height:48px;padding:10px 8px;font-size:14px;line-height:1.3}
+@media (max-width:800px) {
+  .cashier-accounts .cashier-group-row {display:grid;grid-template-columns:minmax(0,1fr)}
+  .cashier-accounts .cash-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:stretch}
+  .cashier-accounts .cash-actions .btn:last-child:nth-child(odd) {grid-column:1/-1}
+  .cashier-account-preview {justify-content:space-between}
+  .cash-order-disclosure {margin:14px 16px}
+}
+@media (max-width:540px) {
+  .card.cashier-accounts {padding:10px}
+  .cashier-accounts .cashier-group-row {padding:13px;gap:12px}
+  .cashier-account-preview {gap:5px 8px}
+  .cash-view-order {padding-inline:10px}
+  .cashier-accounts .cash-actions .btn {font-size:13px;padding:10px 5px}
+  .modal.open.cash-review {padding:10px}
+  .cash-review-card .payment-checkout-header {padding:14px}
+  .cash-review-card .payment-checkout-header h3 {font-size:16px}
+  .cash-review-body {padding:14px}
+  .cash-round ul {padding-inline:11px}
+  .cash-line-heading {font-size:14px;gap:8px}
+  .cash-review-card footer {padding:14px}
+  .cash-review-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cash-review-actions .primary {grid-column:1/-1}
+  .cash-review-card footer .btn {font-size:13px}
+  .cash-review-card footer .primary {font-size:15px}
+}
+@media (max-height:590px) {
+  .modal.cash-review.open>.modal-card.cash-review-card {display:block;overflow-y:auto}
+  .cash-review-body {overflow:visible}
+  .cash-review-card .payment-checkout-header {position:sticky;top:0;background:white;z-index:1;padding-block:8px}
+}
