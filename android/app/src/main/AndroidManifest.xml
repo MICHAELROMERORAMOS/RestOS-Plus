@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <application android:theme="@style/AppTheme" android:label="RestOS+"
+    <application android:theme="@style/AppTheme" android:label="RestOS+" android:icon="@drawable/ic_restos"
         android:usesCleartextTraffic="false" android:allowBackup="false">
-        <activity android:name=".MainActivity" android:screenOrientation="portrait"
+        <activity android:name=".MainActivity" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

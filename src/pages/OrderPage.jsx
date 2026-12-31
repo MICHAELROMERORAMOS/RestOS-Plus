@@ -1,3 +1,6 @@
+import { isAndroidTerminal, orderHome, searchKey } from '../lib/androidClient.js'
+import { TerminalIcon, useTerminalBack } from '../components/layout/Terminal.jsx'
+import { preparationStationLabel } from '../config/stations.js'
 import ModalFrame from '../components/ModalFrame.jsx'
 import { Feedback } from '../components/Feedback.jsx'
 import { showMessage, askConfirmation, notify } from '../lib/userFeedback.js'
@@ -103,6 +106,14 @@ export default function OrderPage({ onNavigate }) {
     refreshOperationalOrdersByIds, activeLocation,
     tableLabel: getTableLabel, getTableTransferStatus, inventoryAvailability,
   } = restaurant
+  const terminal = isAndroidTerminal()
+  const [review, setReview] = useState(false)
+  const [options, setOptions] = useState(false)
+  const [sending, setSending] = useState(false)
+  const sendingRef = useRef(false)
+  const [online, setOnline] = useState(() => navigator.onLine !== false)
+  const cartScroll = useRef(null)
+  const menuScroll = useRef(null)
   const [category, setCategory] = useState('all')
   const [search, setSearch] = useState('')
   const [noteLine, setNoteLine] = useState(null)
@@ -144,6 +155,43 @@ export default function OrderPage({ onNavigate }) {
   const quickAccountLifecycleRef = useRef(null)
   const deliveryAccountLifecycleRef = useRef(null)
 
+  useEffect(() => {
+    if (!terminal) return
+    const update = () => setOnline(navigator.onLine !== false)
+    window.addEventListener('online',update)
+    window.addEventListener('offline',update)
+    return () => {
+      window.removeEventListener('online',update)
+      window.removeEventListener('offline',update)
+    }
+  }, [terminal])
+  useEffect(() => {
+    if (terminal && menuScroll.current) menuScroll.current.scrollTop = 0
+  }, [category, search, terminal])
+  const quantities = useMemo(() => {
+    const result = new Map()
+    for (const line of draft) result.set(line.productId, (result.get(line.productId) || 0) + line.quantity)
+    return result
+  }, [draft])
+  const units = draft.reduce((n,line) => n + line.quantity, 0)
+  async function leaveOrder() {
+    if (sendingRef.current) return
+    if (draft.length && !await askConfirmation('Quedan productos sin enviar a preparación. ¿Volver al listado y continuar el pedido más tarde?', {
+      title:'Pedido sin enviar', confirmLabel:'Volver al listado', cancelLabel:'Seguir aquí',
+    })) return
+    onNavigate(orderHome(orderMode))
+  }
+  function returnFromOrder() {
+    if (sendingRef.current) return true
+    if (noteLine) { setNoteLine(null); return true }
+    if (tableAction) { closeTableSelector(); return true }
+    if (review && !window.matchMedia('(min-width: 760px) and (min-height: 480px)').matches) {
+      setReview(false)
+    } else void leaveOrder()
+    return true
+  }
+  useTerminalBack(terminal,returnFromOrder)
+
   const categoryOptions = useMemo(
     () => Array.from(new Set(
       products
@@ -155,8 +203,8 @@ export default function OrderPage({ onNavigate }) {
 
   const filteredProducts = useMemo(() => products.filter((product) => (
     product.available !== false
-    && (category === 'all' || product.category === category)
-    && product.name.toLowerCase().includes(search.toLowerCase())
+    && (category === 'all' || (product.category || 'Sin categoría') === category)
+    && searchKey(product.name).includes(searchKey(search))
   )), [products, category, search])
 
   const selectedAllergyDetails = useMemo(() => (
@@ -1101,6 +1149,23 @@ export default function OrderPage({ onNavigate }) {
   }
 
   async function handleSend() {
+    if (sendingRef.current || !draft.length || draftInventoryBlocked) return
+    if (terminal && !navigator.onLine) return showMessage('Sin conexión. El pedido sigue pendiente de envío.')
+    sendingRef.current = true
+    setSending(true)
+    try {
+      if (terminal && !await askConfirmation(
+        `${orderContext.primary} · ${units} ${units===1?'unidad':'unidades'}\n\n${draft.map(line => `${line.quantity} × ${line.name}${line.note ? ' · '+line.note : ''}`).join('\n')}\n\nPor enviar: ${formatMoney(draftTotal)}`,
+        { title:'Enviar a preparación', confirmLabel:'Enviar pedido', cancelLabel:'Revisar', tone:'info' },
+      )) return
+      await submitRound()
+    } finally {
+      sendingRef.current = false
+      setSending(false)
+    }
+  }
+
+  async function submitRound() {
     const conflicts = draft
       .map((line) => ({
         line,
@@ -1118,9 +1183,18 @@ export default function OrderPage({ onNavigate }) {
       if (!confirmed) return
     }
 
+    if (terminal && navigator.onLine === false) return showMessage('Sin conexión. El pedido sigue pendiente de envío.')
     const result = await sendDraft({ prepaid: false })
     if (!result.ok) showMessage(result.message)
-    else notify('Pedido enviado a preparación.')
+    else {
+      notify('Pedido enviado a preparación.')
+      if (terminal) {
+        setSearch('')
+        setCategory('all')
+        setReview(true)
+        cartScroll.current?.scrollTo(0,0)
+      }
+    }
   }
 
   function openTableSelector(action) {
@@ -1157,9 +1231,28 @@ export default function OrderPage({ onNavigate }) {
   }
 
   return (
-    <section className="view active order-view">
+    <section className={terminal ? 'view active term-order' : 'view active order-view'} data-review={review}>
+      {terminal && <>
+        <header className="term-head">
+          <button className="term-square" disabled={sending} onClick={returnFromOrder} aria-label="Volver"><TerminalIcon name="back"/></button>
+          <div><small>{orderContext.type}{activeLocation?.name ? ' · '+activeLocation.name : ''}</small><strong>{orderContext.primary}</strong></div>
+          <button className="term-small" disabled={sending} onClick={openAllergySelection}><TerminalIcon name="allergy"/>Alergias{orderAllergies.length ? ' ('+orderAllergies.length+')':''}</button>
+          {orderMode==='table' && <button className="term-square" disabled={sending} onClick={()=>setOptions(true)} aria-label="Opciones de mesa"><TerminalIcon name="options"/></button>}
+          {orderMode==='delivery' && deliveryInfo && <button className="term-square" disabled={sending} onClick={()=>setShowDeliveryDetails(true)} aria-label="Datos del domicilio"><TerminalIcon name="options"/></button>}
+        </header>
+        {!online && <div role="status" className="term-warning">Sin conexión · Envíos y cobros en pausa</div>}
+        {options && <ModalFrame className="modal open term-sheet" onClick={()=>setOptions(false)}>
+          <div className="modal-card" onClick={e=>e.stopPropagation()}>
+            <div className="term-row"><h3>{orderContext.primary}</h3><button className="term-square" aria-label="Cerrar" onClick={()=>setOptions(false)}><TerminalIcon name="close"/></button></div>
+            <div className="term-options">
+              <button className="term-small" disabled={!currentTableId} onClick={()=>{setOptions(false);openTableSelector('transfer')}}>Cambiar mesa</button>
+              <button className="term-small" disabled={!currentOrder} onClick={()=>{setOptions(false);openTableSelector('join')}}>Unir mesa</button>
+            </div>
+          </div>
+        </ModalFrame>}
+      </>}
       {showQuickIdentitySetup && orderMode === 'quick' && currentOrder && (
-        <ModalFrame className="modal open quick-identity-setup-modal">
+        <ModalFrame className="modal open quick-identity-setup-modal" onClick={terminal ? e=>{if(e.type==='keydown' && !quickIdentitySaving) void leaveOrder()} : undefined}>
           <div className="modal-card quick-identity-setup-card">
             <div className="quick-identity-title">
               <h3>Identificación del pedido</h3>
@@ -1168,7 +1261,7 @@ export default function OrderPage({ onNavigate }) {
 
             <div className="quick-identity-grid quick-identity-grid-modal">
               <label>
-                <span>PAGER</span>
+                <span>{terminal ? 'Número' : 'PAGER'}</span>
                 <input
                   autoFocus
                   value={pager}
@@ -1192,21 +1285,28 @@ export default function OrderPage({ onNavigate }) {
             </div>
 
             <div className="quick-identity-setup-actions">
+              {terminal && <button className="btn" disabled={quickIdentitySaving} onClick={leaveOrder}>Volver</button>}
               <button
                 className="btn primary"
                 disabled={quickIdentitySaving || (!pager.trim() && !quickCustomerName.trim())}
                 onClick={() => saveQuickIdentity({ required: true, closeSetup: true })}
               >
-                {quickIdentitySaving ? 'Guardando…' : 'Continuar con el pedido'}
+                {quickIdentitySaving ? 'Guardando…' : terminal ? 'Continuar' : 'Continuar con el pedido'}
               </button>
             </div>
           </div>
         </ModalFrame>
       )}
 
-      <div className="order-layout order-workspace">
-        <div className="order-menu-column">
-          <div className="order-tools order-tools-compact">
+      <div className={terminal ? 'term-workspace' : 'order-layout order-workspace'} inert={terminal && sending ? true : undefined}>
+        <div className={terminal ? 'term-catalog' : 'order-menu-column'}>
+          {terminal ? <div className="term-search">
+            <TerminalIcon name="search"/>
+            <input aria-label="Buscar producto" type="text" enterKeyHint="search" autoComplete="off" placeholder="Buscar producto" value={search}
+              onKeyDown={e=>{if (e.key==='Enter') e.currentTarget.blur()}}
+              onChange={e=>{setSearch(e.target.value); setCategory('all')}}/>
+            {search && <button className="term-square" aria-label="Limpiar búsqueda" onClick={()=>setSearch('')}><TerminalIcon name="close"/></button>}
+          </div> : <div className="order-tools order-tools-compact">
             <input
               className="order-product-search"
               value={search}
@@ -1222,7 +1322,7 @@ export default function OrderPage({ onNavigate }) {
             </button>
             {orderMode === 'table' && <button className="btn" disabled={!currentTableId} onClick={() => openTableSelector('transfer')}>⇄ Cambiar mesa</button>}
             {orderMode === 'table' && <button className="btn" disabled={!currentOrder} onClick={() => openTableSelector('join')}>⊕ Unir mesa</button>}
-          </div>
+          </div>}
 
           {orderAllergies.length > 0 && (
             <div className="order-active-allergy-banner">
@@ -1234,10 +1334,10 @@ export default function OrderPage({ onNavigate }) {
             </div>
           )}
 
-          <div className="order-category-filter order-category-filter-compact" role="group" aria-label="Categorías del menú">
+          <div className={terminal ? 'term-categories' : 'order-category-filter order-category-filter-compact'} role="group" aria-label="Categorías del menú">
             <button
               type="button"
-              className={`order-category-btn ${category === 'all' ? 'active' : ''}`}
+              className={`${terminal ? 'term-category' : 'order-category-btn'} ${category === 'all' ? 'active' : ''}`}
               aria-pressed={category === 'all'}
               onClick={() => setCategory('all')}
             >
@@ -1248,7 +1348,7 @@ export default function OrderPage({ onNavigate }) {
               <button
                 type="button"
                 key={categoryName}
-                className={`order-category-btn ${category === categoryName ? 'active' : ''}`}
+                className={`${terminal ? 'term-category' : 'order-category-btn'} ${category === categoryName ? 'active' : ''}`}
                 aria-pressed={category === categoryName}
                 onClick={() => setCategory(categoryName)}
               >
@@ -1256,15 +1356,15 @@ export default function OrderPage({ onNavigate }) {
               </button>
             ))}
           </div>
-          <div className="card order-menu-panel">
-            <div className="section-title order-panel-header">
+          <div className={terminal ? 'term-panel' : 'card order-menu-panel'}>
+            {!terminal && <div className="section-title order-panel-header">
               <h3>Menú</h3>
               <span className={`badge ${inventoryControlEnabled ? 'ok-badge' : ''}`}>
                 {inventoryControlEnabled ? 'Stock protegido' : 'Bloqueo de stock desactivado'}
               </span>
-            </div>
+            </div>}
 
-            <div className="products order-menu-scroll">
+            <div ref={menuScroll} className={terminal ? 'term-products' : 'products order-menu-scroll'}>
               {filteredProducts.length ? filteredProducts.map((product) => {
                 const availability = inventoryStateFor(product.id)
                 const availabilityText = availability.controlled
@@ -1279,14 +1379,16 @@ export default function OrderPage({ onNavigate }) {
 
                 return (
                   <button
-                    className={`product order-menu-product ${availability.blocked ? 'stock-blocked' : availability.controlled ? 'stock-controlled' : ''} ${allergyStatus.level === 'contains' ? 'allergy-conflict-contains' : allergyStatus.level === 'may_contain' ? 'allergy-conflict-may' : orderAllergies.length ? 'allergy-aware' : ''}`}
+                    className={`${terminal ? 'term-product' : 'product order-menu-product'} ${availability.blocked ? 'stock-blocked' : availability.controlled ? 'stock-controlled' : ''} ${allergyStatus.level === 'contains' ? 'allergy-conflict-contains' : allergyStatus.level === 'may_contain' ? 'allergy-conflict-may' : orderAllergies.length ? 'allergy-aware' : ''}`}
                     key={product.id}
                     onClick={() => addAvailableProduct(product)}
                     disabled={availability.blocked}
                   >
+                    {terminal && <span className="term-station">{preparationStationLabel(product.station)}
+                      {quantities.has(product.id) && <b aria-label="Cantidad en borrador">{quantities.get(product.id)}</b>}</span>}
                     <strong>{product.name}</strong>
-                    <small>{product.category} · {product.station === 'bar' ? '🍸 Bar' : '🍳 Cocina'}</small>
-                    <span className="product-stock-count">{availabilityText}</span>
+                    {!terminal && <small>{product.category} · {product.station === 'bar' ? '🍸 Bar' : '🍳 Cocina'}</small>}
+                    {(!terminal || availability.controlled) && <span className="product-stock-count">{availabilityText}</span>}
                     {allergyStatus.level === 'contains' && (
                       <span className="product-allergy-conflict contains">
                         🚨 CONTIENE {conflictNames(allergyStatus)}
@@ -1303,7 +1405,7 @@ export default function OrderPage({ onNavigate }) {
                     {!inventoryControlEnabled && availability.controlled && availability.remaining < 1 && (
                       <span className="product-stock-warning">Se permite vender aunque el stock llegue a negativo</span>
                     )}
-                    <em>{formatMoney(product.price)}</em>
+                    {terminal ? <span className="term-price"><b>{formatMoney(product.price)}</b>{!availability.blocked && <TerminalIcon name="plus"/>}</span> : <em>{formatMoney(product.price)}</em>}
                   </button>
                 )
               }) : (
@@ -1314,9 +1416,15 @@ export default function OrderPage({ onNavigate }) {
 
         </div>
 
-        <div className="order-cart-column">
-          <div className="card order-cart">
-            <div className="order-context-header">
+        {terminal && <button className="term-review" onClick={()=>setReview(true)}>
+          <TerminalIcon name="ticket"/><span>{units ? `Ver pedido · ${units}` : 'Ver cuenta'}</span><b>{formatMoney(units ? draftTotal : accountTotal)}</b>
+        </button>}
+        <div className={terminal ? 'term-ticket' : 'order-cart-column'}>
+          <div className={terminal ? 'term-ticket-body' : 'card order-cart'}>
+            {terminal ? <div className="term-row term-ticket-title"><h3>Pedido</h3>
+              <button className="term-small term-edit" onClick={()=>setReview(false)}>Añadir productos</button>
+              <small>{units ? units+' sin enviar' : 'Sin productos nuevos'}</small>
+            </div> : <div className="order-context-header">
               <span className="order-context-icon" aria-hidden="true">{orderContext.icon}</span>
               <div className="order-context-copy">
                 <span className="order-context-type">{orderContext.type}</span>
@@ -1334,9 +1442,10 @@ export default function OrderPage({ onNavigate }) {
                   👁
                 </button>
               )}
-            </div>
+            </div>}
 
-            <div className="order-cart-scroll order-cart-compact-list">
+            <div className={terminal ? 'term-lines' : 'order-cart-scroll order-cart-compact-list'} ref={cartScroll}>
+              {terminal && declaredAllergyLabel && <div className="term-warning">Alergias · {declaredAllergyLabel}</div>}
               {(currentOrder?.rounds || []).map((round) => (
                 <div className="sent-block" key={round.id}>
                   <div className="sent-head">
@@ -1353,7 +1462,7 @@ export default function OrderPage({ onNavigate }) {
                             {sentItemAllergyNotice(item).text}
                           </small>
                         )}
-                        <span className="station">{item.station === 'bar' ? 'BAR' : 'COCINA'} · {item.prepStatus.toUpperCase()} · bloqueado</span>
+                        <span className="station">{preparationStationLabel(item.station)} · {({ready:'Listo',delivered:'Entregado',preparing:'En preparación',sent:'Enviado',pending:'Pendiente'})[item.prepStatus] || (item.voided ? 'Anulado' : 'Enviado')}</span>
                       </div>
                       <div className="sent-price">
                         <strong>{formatMoney(item.price * item.quantity)}</strong>
@@ -1400,13 +1509,13 @@ export default function OrderPage({ onNavigate }) {
               )}
 
               {draft.length ? (
-                <div>
-                  <div className="sent-head"><span>NUEVOS · SIN ENVIAR</span><span>EDITABLE</span></div>
+                <div className={terminal ? 'term-draft' : undefined}>
+                  {!terminal && <div className="sent-head"><span>NUEVOS · SIN ENVIAR</span><span>EDITABLE</span></div>}
                   {draft.map((line) => (
                     <div className="draft-line" key={line.draftId}>
                       <div>
                         <b>{line.name}</b>
-                        <small>{line.station === 'bar' ? '🍸 Bar' : '🍳 Cocina'}{line.note ? ` · ${line.note}` : ''}</small>
+                        <small>{preparationStationLabel(line.station)}{line.note ? ` · ${line.note}` : ''}</small>
                         {orderAllergies.length > 0 && (
                           <small className={`draft-allergy-warning ${allergyStatusForProduct(line.productId).level}`}>
                             {allergyStatusForProduct(line.productId).conflicts.length
@@ -1421,9 +1530,10 @@ export default function OrderPage({ onNavigate }) {
                       </div>
                       <div>
                         <div className="qty">
-                          <button onClick={() => changeDraftQuantity(line.draftId, -1)}>−</button>
+                          <button aria-label={'Restar '+line.name} onClick={() => changeDraftQuantity(line.draftId, -1)}>−</button>
                           <b>{line.quantity}</b>
                           <button
+                            aria-label={'Sumar '+line.name}
                             onClick={() => increaseDraftQuantity(line)}
                             disabled={inventoryStateFor(line.productId).blocked}
                             title={inventoryStateFor(line.productId).blocked ? 'No quedan insumos para otra unidad' : 'Agregar una unidad'}
@@ -1439,7 +1549,7 @@ export default function OrderPage({ onNavigate }) {
                     </div>
                   ))}
                 </div>
-              ) : <div className="empty-inline">No hay productos nuevos por enviar</div>}
+              ) : terminal && currentOrder?.rounds?.length ? null : <div className="empty-inline">{terminal ? 'Elige productos del menú para empezar.' : 'No hay productos nuevos por enviar'}</div>}
 
               {draftInventoryBlocked && (
                 <Feedback tone="warning" className="inventory-draft-warning">
@@ -1448,10 +1558,11 @@ export default function OrderPage({ onNavigate }) {
               )}
             </div>
 
-            <div className="order-cart-fixed">
-              <div className="order-summary">
+            <div className={terminal ? 'term-total' : 'order-cart-fixed'}>
+              <div className={terminal ? 'term-summary' : 'order-summary'}>
+                {terminal && units>0 && <div className="row plain"><span>Por enviar</span><b>{formatMoney(draftTotal)}</b></div>}
                 <div className="row plain"><b>Total cuenta</b><strong>{formatMoney(accountTotal)}</strong></div>
-                {accountOrders.length > 0 && (
+                {accountOrders.length > 0 && (!terminal || !draft.length) && (
                   <>
                     <div className="row plain"><span>Pagado</span><strong>{formatMoney(paymentAccountPaid)}</strong></div>
                     <div className="row plain"><b>Saldo pendiente</b><strong>{formatMoney(paymentAccountBalance)}</strong></div>
@@ -1462,28 +1573,28 @@ export default function OrderPage({ onNavigate }) {
                 )}
               </div>
 
-              <button className="btn primary full action-main" disabled={!draft.length || draftInventoryBlocked} onClick={handleSend}>
-                {orderMode === 'delivery'
+              {(!terminal || draft.length>0) && <button className="btn primary full action-main" disabled={sending || !draft.length || draftInventoryBlocked || (terminal && !online)} onClick={handleSend}>
+                {sending ? 'Validando…' : terminal ? 'Enviar a preparación' : orderMode === 'delivery' 
                   ? '🚚 Enviar domicilio a preparación'
                   : orderMode === 'quick'
                     ? '🍳 Enviar a preparación'
                     : 'Enviar nuevos productos'}
-              </button>
+              </button>}
             </div>
           </div>
 
-          {canCharge && (
-            <div className="order-cart-payment-actions">
+          {canCharge && (!terminal || (!draft.length && paymentAccountBalance>0.005)) && (
+            <div className={terminal ? 'term-pay' : 'order-cart-payment-actions'}>
               <button
                 className="btn order-split-fixed"
-                disabled={!accountOrders.length || paymentAccountBalance <= 0.005}
+                disabled={sending || (terminal && !online) || !accountOrders.length || paymentAccountBalance <= 0.005}
                 onClick={openSplitModal}
               >
                 ✂ Dividir cuenta
               </button>
               <button
                 className="btn primary order-charge-fixed"
-                disabled={!accountOrders.length || paymentAccountBalance <= 0.005}
+                disabled={sending || (terminal && !online) || !accountOrders.length || paymentAccountBalance <= 0.005}
                 onClick={openChargeModal}
               >
                 💳 {orderMode === 'table' ? 'Cobrar mesa' : 'Cobrar pedido'}
@@ -1846,18 +1957,18 @@ export default function OrderPage({ onNavigate }) {
       )}
 
       {noteLine && (
-        <ModalFrame className="modal open">
+        <ModalFrame className="modal open" onClick={e=>{if(e.type==='keydown') setNoteLine(null)}}>
           <div className="modal-card">
             <div className="section-title"><h3>Nota / modificadores</h3><button className="btn" onClick={() => setNoteLine(null)}>×</button></div>
-            <p className="muted">Ej.: sin cebolla, término medio, extra queso.</p>
-            <textarea value={noteText} onChange={(event) => setNoteText(event.target.value)} />
+            <p className="muted">{noteLine.name}</p>
+            <textarea aria-label="Nota del producto" data-modal-autofocus="" placeholder="Sin cebolla, término medio…" value={noteText} onChange={(event) => setNoteText(event.target.value)} />
             <button className="btn primary full" onClick={() => { updateDraftNote(noteLine.draftId, noteText); setNoteLine(null) }}>Guardar nota</button>
           </div>
         </ModalFrame>
       )}
 
       {tableAction && (
-        <ModalFrame className="modal open">
+        <ModalFrame className="modal open" onClick={e=>{if(e.type==='keydown') closeTableSelector()}}>
           <div className="modal-card">
             <div className="section-title">
               <div><h3>{tableAction === 'join' ? 'Unir otra mesa' : 'Cambiar de mesa'}</h3><p className="muted">Origen: {currentTableLabel}</p></div>

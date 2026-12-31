@@ -1,3 +1,4 @@
+import { isAndroidTerminal } from '../lib/androidClient.js'
 import { FeedbackIcon } from '../components/Feedback.jsx'
 import ModalFrame from '../components/ModalFrame.jsx'
 import { showMessage, askConfirmation } from '../lib/userFeedback.js'
@@ -42,6 +43,8 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
     releaseSettledTable,
   } = useRestaurant()
 
+  const terminal = isAndroidTerminal()
+  const [zoneId, setZoneId] = useState(null)
   const [pendingTable, setPendingTable] = useState(null)
   const [openingTable, setOpeningTable] = useState(false)
   const [releasingTableId, setReleasingTableId] = useState(null)
@@ -141,6 +144,9 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
     [state.zones],
   )
 
+  const selectedZone = activeZones.find(zone => zone.id === zoneId)
+  const visibleZones = selectedZone ? [selectedZone] : activeZones
+
   const statusStyle = (status) => {
     if (status === 'free') return { borderColor: '#2f9e44', boxShadow: 'inset 0 0 0 1px #2f9e44' }
     if (status === 'reserved') return { borderColor: '#e0a800', boxShadow: 'inset 0 0 0 1px #e0a800' }
@@ -172,6 +178,7 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
       : (table.releasedAt || lastClosedOrder?.closedAt)
 
     const time = formatTime(value)
+    if (!time && terminal) return null
     if (!time) return isOpen ? 'Hora de apertura sin registrar' : 'Hora de liberación sin registrar'
     return isOpen ? `Abierta a las ${time}` : `Liberada a las ${time}`
   }
@@ -289,9 +296,16 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
       <div className="hero tables-hero">
         <div>
           <h2>Mesas y salones</h2>
-          <p>Toca una mesa para abrir o continuar su pedido. Mantén presionada la mesa 1 segundo para abrir sus opciones y habilitar o bloquear pedidos QR del cliente.</p>
+          {terminal ? (canManageQr && <p>Mantén pulsada una mesa para ver sus opciones QR.</p>) :
+          <p>Toca una mesa para abrir o continuar su pedido. Mantén presionada la mesa 1 segundo para abrir sus opciones y habilitar o bloquear pedidos QR del cliente.</p>}
         </div>
       </div>
+
+      {terminal && activeZones.length > 1 && <div className="term-categories term-zones" role="group" aria-label="Salones">
+        <button className={'term-category' + (!selectedZone ? ' active' : '')} aria-pressed={!selectedZone} onClick={() => setZoneId(null)}>Todos</button>
+        {activeZones.map(zone => <button key={zone.id} className={'term-category' + (zone === selectedZone ? ' active' : '')}
+          aria-pressed={zone === selectedZone} onClick={() => setZoneId(zone.id)}>{zone.name}</button>)}
+      </div>}
 
       {!activeZones.length && (
         <div className="card">
@@ -301,7 +315,7 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
         </div>
       )}
 
-      {activeZones.map((zone) => {
+      {visibleZones.map((zone) => {
         const tables = state.tables.filter((table) => table.active !== false && table.zoneId === zone.id)
 
         return (
@@ -315,6 +329,7 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
               <div className="tables">
                 {tables.map((table) => {
                   const status = getTableVisualStatus(table.id)
+                  const time = tableTimeText(table, status)
                   const sentTotal = sentAccountTotal(table.id)
                   const draftCount = getTableDraftCount(table.id)
                   const session = tableSessionForTable(table.id)
@@ -350,7 +365,7 @@ export default function TablesPage({ onOpenTable, onNavigate }) {
                           <small className="table-capacity">{table.capacity} puestos</small>
                         </div>
 
-                        <small className="table-time">◷ {tableTimeText(table, status)}</small>
+                        {time && <small className="table-time">◷ {time}</small>}
 
                         {sentTotal !== null && (
                           <strong className="table-account-total">{formatMoney(sentTotal)}</strong>

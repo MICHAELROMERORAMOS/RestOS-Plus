@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react'
+import Terminal from './Terminal.jsx'
+import { isAndroidTerminal } from '../../lib/androidClient.js'
 import Sidebar from './Sidebar.jsx'
 import Topbar from './Topbar.jsx'
 import QrRotatingCodeQuickAccess from '../QrRotatingCodeQuickAccess.jsx'
@@ -34,6 +36,7 @@ export default function AppShell({
   onEnterCentral,
   onEnterBranch,
 }) {
+  const terminal = isAndroidTerminal() && workspaceMode === 'branch'
   const current = navItems.find((item) => item.id === activeView)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(loadSidebarPreference)
   const [qrCodeVisible, setQrCodeVisible] = useState(false)
@@ -61,7 +64,16 @@ export default function AppShell({
       style={theme.id === 'original' ? undefined : {
         '--side': theme.side, '--brand': theme.brand, '--bg': theme.bg, '--highlight': theme.accent,
       }}
-      className={`app ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
+      className={`app ${terminal ? 'term-app' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
+      {terminal ? <>
+        <Terminal items={navItems} active={activeView} go={onNavigate} branch={activeLocation}
+          locations={locations} switchBranch={onLocationChange} company={companyName}
+          onLogout={onLogout} central={canCompanyControl ? onEnterCentral : null}
+          qr={canViewQrCode ? () => setQrCodeVisible(true) : null}>
+          {children}
+        </Terminal>
+        {qrCodeVisible && activeLocation?.id && <QrRotatingCodeQuickAccess locationId={activeLocation.id} locationName={activeLocation.name} onClose={() => setQrCodeVisible(false)} />}
+      </> : <>
       <Sidebar
         items={navItems}
         activeView={activeView}
@@ -100,6 +112,7 @@ export default function AppShell({
           <div className="content">{children}</div>
         </div>
       </main>
+      </>}
     </div>
   )
 }

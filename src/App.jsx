@@ -32,6 +32,8 @@ import QrOrdersPage from './pages/QrOrdersPage.jsx'
 import QrStaffNotice from './components/QrStaffNotice.jsx'
 import './styles/global.css'
 import './styles/themes.css'
+import './styles/terminal.css'
+import { isAndroidTerminal } from './lib/androidClient.js'
 import { resolveTheme } from './lib/themes.js'
 import { isLegacyPlatformPath, isPlatformAdminSurface } from './lib/appSurface.js'
 
@@ -182,13 +184,18 @@ function MainApplication() {
       window.history.replaceState({ view: 'dashboard' }, '', pathForView('dashboard'))
     }
 
+    if (isAndroidTerminal() && window.location.pathname === '/') {
+      const home = ['tables', 'quick-service', 'dashboard'].find(id => accessibleItems.some(item => item.id === id))
+        || accessibleItems.find(item => !item.hidden && item.scope === 'branch')?.id
+      if (home) window.history.replaceState({view:home}, '', pathForView(home))
+    }
     syncViewFromUrl()
     window.addEventListener('popstate', syncViewFromUrl)
     return () => window.removeEventListener('popstate', syncViewFromUrl)
   }, [])
 
   function navigate(view) {
-    if (view === 'tv') {
+    if (view === 'tv' && !isAndroidTerminal()) {
       const tvUrl = new URL(pathForView('tv'), window.location.origin)
       if (restaurant.activeLocation?.id) tvUrl.searchParams.set('location', restaurant.activeLocation.id)
       window.open(tvUrl.toString(), '_blank', 'noopener,noreferrer')
@@ -208,7 +215,8 @@ function MainApplication() {
     setActiveView(view)
     const nextPath = pathForView(view)
     if (window.location.pathname !== nextPath) {
-      window.history.pushState({ view }, '', nextPath)
+      if (isAndroidTerminal()) window.history.replaceState({ view }, '', nextPath)
+      else window.history.pushState({ view }, '', nextPath)
     }
     return true
   }
@@ -306,7 +314,7 @@ function MainApplication() {
 
   const activeViewAllowed = accessibleItems.some((item) => item.id === activeView)
 
-  if (activeView === 'tv' && activeViewAllowed) {
+  if (activeView === 'tv' && activeViewAllowed && !isAndroidTerminal()) {
     return <TvPage standalone />
   }
 
@@ -326,7 +334,7 @@ function MainApplication() {
     <AppShell
       theme={resolveTheme(restaurant.themeRecord?.extra, activeScope === 'branch' && restaurant.activeLocation?.id)}
       navItems={visibleItems}
-      activeView={activeView}
+      activeView={isAndroidTerminal() && !activeViewAllowed ? 'restricted' : activeView}
       onNavigate={navigate}
       userContext={auth.userContext}
       onLogout={async () => {

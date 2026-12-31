@@ -1,6 +1,9 @@
+import { isAndroidTerminal } from './androidClient.js'
+
 export function isDesktopDevice() {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
 
+  if (isAndroidTerminal()) return false
   const uaMobile = navigator.userAgentData?.mobile
   if (typeof uaMobile === 'boolean') return !uaMobile
 
