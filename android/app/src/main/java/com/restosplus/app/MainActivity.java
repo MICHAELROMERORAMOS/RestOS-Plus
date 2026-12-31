@@ -28,6 +28,7 @@ public final class MainActivity extends Activity {
     private static final String HOME = "https://restosplus.com/";
     private static final int GREEN = Color.rgb(16, 47, 36);
     private WebView web;
+    private ShiftAlerts alerts;
     private LinearLayout cover;
     private TextView message;
     private Button retry;
@@ -46,11 +47,13 @@ public final class MainActivity extends Activity {
                 return WindowInsets.CONSUMED;
             });
         }
+        alerts = new ShiftAlerts(this);
         web = new WebView(this);
+        if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.setBackgroundColor(GREEN);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString() + " RestOSPlusAndroid/1.1");
+        settings.setUserAgentString(settings.getUserAgentString() + " RestOSPlusAndroid/1.2");
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
@@ -103,8 +106,23 @@ public final class MainActivity extends Activity {
             @Override public void onReceivedHttpError(WebView v, WebResourceRequest request, WebResourceResponse error) {
                 if (request.isForMainFrame() && error.getStatusCode() >= 400) unavailable();
             }
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+                alerts.detach();
+            }
+            @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                alerts.detach();
+                ((FrameLayout) view.getParent()).removeView(view);
+                view.destroy();
+                web = null;
+                unavailable();
+                retry.setOnClickListener(v -> recreate());
+                return true;
+            }
             @Override public void onPageFinished(WebView v, String url) {
-                if (!failed && url.startsWith(HOME)) cover.setVisibility(View.GONE);
+                if (!failed && url.startsWith(HOME)) {
+                    cover.setVisibility(View.GONE);
+                    alerts.attach(v, url);
+                }
             }
         });
         web.loadUrl(HOME);
@@ -138,7 +156,21 @@ public final class MainActivity extends Activity {
         });
     }
 
+    @Override protected void onStart() { super.onStart(); alerts.visible(true); }
+    @Override protected void onResume() { super.onResume(); alerts.resume(true); }
+    @Override protected void onPause() { alerts.resume(false); super.onPause(); }
+    @Override protected void onStop() { alerts.visible(false); super.onStop(); }
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        alerts.onIntent(intent);
+    }
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == ShiftAlerts.PERMISSION) alerts.permissionResult();
+    }
+
     @Override protected void onDestroy() {
+        alerts.detach();
         if (web != null) {
             ((FrameLayout) web.getParent()).removeView(web);
             web.destroy();

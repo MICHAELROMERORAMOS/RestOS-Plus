@@ -1,3 +1,4 @@
+import { HomeButton } from './layout/TerminalHome.jsx'
 import { Feedback } from '../components/Feedback.jsx'
 import React, { useState } from 'react'
 import { supabase } from '../lib/supabase.js'
@@ -34,6 +35,7 @@ export default function TableQrContextMenu({ table, locationId, position, onClos
       style={{ top: position?.top ?? 90, left: position?.left ?? 20 }}
       onKeyDown={event => {if(event.key === 'Escape') onClose()}}>
       <div className="table-qr-context-head">
+        <HomeButton disabled={busy} beforeLeave={go=>{onClose();go()}}/>
         <div><b>{table.name}</b><small>Acceso QR · Código único de 6 dígitos</small></div>
         <button type="button" className="table-qr-close" onClick={onClose} aria-label="Cerrar">×</button>
       </div>

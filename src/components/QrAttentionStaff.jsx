@@ -1,3 +1,4 @@
+import { HomeButton } from './layout/TerminalHome.jsx'
 import { Feedback } from '../components/Feedback.jsx'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
@@ -143,6 +144,7 @@ export default function QrAttentionStaff({ locationId }) {
     </>}
     {display && <div className="qr-attention-display" ref={screen} role="dialog" aria-modal="true" aria-label="Código de atención de la sucursal">
       <div className="qr-attention-display-content">
+        <HomeButton showLabel beforeLeave={async go=>{await closeDisplay();go()}}/>
         <div className="qr-attention-display-brand">RestOS<span>+</span></div>
         <div className="qr-attention-display-label">CÓDIGO DE ACCESO A LA MESA</div>
         <div className="qr-attention-display-code">{display.enabled && remaining ? display.code : '— — —'}</div>

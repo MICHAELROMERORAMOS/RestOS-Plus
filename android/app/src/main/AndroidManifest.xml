@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <application android:theme="@style/AppTheme" android:label="RestOS+" android:icon="@drawable/ic_restos"
         android:usesCleartextTraffic="false" android:allowBackup="false">
+        <service android:name=".ShiftService" android:exported="false" android:stopWithTask="true"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Live kitchen handoff and table service alerts during an authenticated restaurant shift, until paused or signed out." />
+        </service>
         <activity android:name=".MainActivity" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout"
-            android:windowSoftInputMode="adjustResize"
+            android:launchMode="singleTop" android:windowSoftInputMode="adjustResize"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

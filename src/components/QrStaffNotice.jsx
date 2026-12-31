@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { subscribeQrSignal } from '../lib/qrChanges.js'
 import { supabase } from '../lib/supabase.js'
 import { notify, clearScopedToasts } from '../lib/userFeedback.js'
 
@@ -11,23 +12,22 @@ export default function QrStaffNotice({ locationId, onOpen }) {
     const scope = 'qr-staff:' + locationId
     function sync() {
       if (document.visibilityState !== 'visible') {
-        if (channel) void supabase.removeChannel(channel)
+        channel?.()
         channel = null
         return
       }
-      if (!channel) channel = supabase.channel('qr:staff:' + locationId, { config: { private: true } })
-        .on('broadcast', { event: 'changed' }, ({ payload }) => {
+      if (!channel) channel = subscribeQrSignal(supabase, 'qr:staff:' + locationId, ({ payload }) => {
           if (active && payload?.created) notify(payload.service ? 'Una mesa solicita atención' : 'Nuevo pedido por confirmar', {
             tone: 'info', title: 'Pedidos QR', scope, duration: 8000, action: { label: 'Ver pedidos QR', run: onOpen },
           })
-        }).subscribe()
+        })
     }
     sync()
     document.addEventListener('visibilitychange', sync)
     return () => {
       active = false
       document.removeEventListener('visibilitychange', sync)
-      if (channel) void supabase.removeChannel(channel)
+      channel?.()
       clearScopedToasts(scope)
     }
   }, [locationId])

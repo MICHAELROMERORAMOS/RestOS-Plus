@@ -89,7 +89,7 @@ export function dismissToast(id) {
 }
 export function notify(message, { tone = 'success', title, action, scope, duration = 5500 } = {}) {
   const text = publicMessage(message)
-  const identical = snapshot.toasts.find(t => t.message === text && t.tone === tone && t.scope === scope)
+  const identical = snapshot.toasts.find(t => t.message === text && t.title === title && t.tone === tone && t.scope === scope)
   if (identical) return identical.id
   const item = { id: ++sequence, message: text, tone, title, action, scope, duration }
   publish({ ...snapshot, toasts: [...snapshot.toasts.slice(-2), item] })

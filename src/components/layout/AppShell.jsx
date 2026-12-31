@@ -19,6 +19,7 @@ export default function AppShell({
   theme,
   children,
   navItems,
+  home, onHome, alerts,
   activeView,
   onNavigate,
   userContext,
@@ -36,7 +37,7 @@ export default function AppShell({
   onEnterCentral,
   onEnterBranch,
 }) {
-  const terminal = isAndroidTerminal() && workspaceMode === 'branch'
+  const terminal = isAndroidTerminal() && workspaceMode !== 'platform'
   const current = navItems.find((item) => item.id === activeView)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(loadSidebarPreference)
   const [qrCodeVisible, setQrCodeVisible] = useState(false)
@@ -68,11 +69,12 @@ export default function AppShell({
       {terminal ? <>
         <Terminal items={navItems} active={activeView} go={onNavigate} branch={activeLocation}
           locations={locations} switchBranch={onLocationChange} company={companyName}
-          onLogout={onLogout} central={canCompanyControl ? onEnterCentral : null}
+          onLogout={onLogout} home={home} alerts={alerts}
+          onHome={()=>{setQrCodeVisible(false); return onHome()}}
           qr={canViewQrCode ? () => setQrCodeVisible(true) : null}>
           {children}
+          {qrCodeVisible && activeLocation?.id && <QrRotatingCodeQuickAccess locationId={activeLocation.id} locationName={activeLocation.name} onClose={() => setQrCodeVisible(false)} />}
         </Terminal>
-        {qrCodeVisible && activeLocation?.id && <QrRotatingCodeQuickAccess locationId={activeLocation.id} locationName={activeLocation.name} onClose={() => setQrCodeVisible(false)} />}
       </> : <>
       <Sidebar
         items={navItems}

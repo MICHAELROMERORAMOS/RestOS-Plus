@@ -1,3 +1,4 @@
+import { HomeButton } from './layout/TerminalHome.jsx'
 import { copyText } from '../lib/userFeedback.js'
 import { Feedback } from '../components/Feedback.jsx'
 import React, { useCallback, useEffect, useState, useRef } from 'react'
@@ -51,6 +52,7 @@ export default function QrRotatingCodeQuickAccess({ locationId, locationName, on
   return <div className="qr-code-quick-overlay" role="presentation" onClick={onClose}>
     <section className="qr-code-quick-panel" role="dialog" aria-modal="true" aria-labelledby="qr-code-quick-title" onClick={event => event.stopPropagation()}>
       <div className="qr-code-quick-top">
+        <HomeButton beforeLeave={go=>{onClose();go()}}/>
         <span>RestOS<span>+</span></span>
         <button type="button" aria-label="Cerrar código" onClick={onClose}>×</button>
       </div>

@@ -1,3 +1,4 @@
+import { useAndroidAlerts } from './lib/useAndroidAlerts.js'
 import { showMessage, askConfirmation } from './lib/userFeedback.js'
 import { useFeedbackScope } from './components/Feedback.jsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
@@ -33,7 +34,7 @@ import QrStaffNotice from './components/QrStaffNotice.jsx'
 import './styles/global.css'
 import './styles/themes.css'
 import './styles/terminal.css'
-import { isAndroidTerminal } from './lib/androidClient.js'
+import { isAndroidTerminal, terminalHome } from './lib/androidClient.js'
 import { resolveTheme } from './lib/themes.js'
 import { isLegacyPlatformPath, isPlatformAdminSurface } from './lib/appSurface.js'
 
@@ -61,6 +62,9 @@ function MainApplication() {
     ],
   )
 
+  const terminal = isAndroidTerminal()
+  const home = terminalHome(accessibleItems)
+  const alerts = useAndroidAlerts(auth, restaurant, accessibleItems, visitFromTerminal)
   const [activeView, setActiveView] = useState(
     () => viewFromPath(window.location.pathname) || 'dashboard',
   )
@@ -163,8 +167,8 @@ function MainApplication() {
   ])
 
   const visibleItems = useMemo(
-    () => accessibleItems.filter((item) => !item.hidden && item.scope === activeScope),
-    [accessibleItems, activeScope],
+    () => accessibleItems.filter((item) => !item.hidden && (terminal || item.scope === activeScope)),
+    [accessibleItems, activeScope, terminal],
   )
 
   useEffect(() => {
@@ -184,15 +188,30 @@ function MainApplication() {
       window.history.replaceState({ view: 'dashboard' }, '', pathForView('dashboard'))
     }
 
-    if (isAndroidTerminal() && window.location.pathname === '/') {
-      const home = ['tables', 'quick-service', 'dashboard'].find(id => accessibleItems.some(item => item.id === id))
-        || accessibleItems.find(item => !item.hidden && item.scope === 'branch')?.id
-      if (home) window.history.replaceState({view:home}, '', pathForView(home))
-    }
     syncViewFromUrl()
     window.addEventListener('popstate', syncViewFromUrl)
     return () => window.removeEventListener('popstate', syncViewFromUrl)
   }, [])
+
+  // A station role may have no allowed page until its branch catalog arrives.
+  useEffect(() => {
+    if (!terminal || !home || accessibleItems.some(item => item.id === activeView)) return
+    if (!restaurant.operationalReadyLocationId && !auth.isDesignMode && !restaurant.remoteError) return
+    navigate(home)
+  }, [terminal, home, activeView, accessibleItems, restaurant.operationalReadyLocationId, restaurant.remoteError, auth.isDesignMode])
+
+  async function visitFromTerminal(target) {
+    if (!target || !accessibleItems.some(item => item.id === target && !item.hidden)) return
+    if (activeView === 'order') {
+      if (document.querySelector('.term-workspace[inert]')) return
+      if (restaurant.draft.length && !await askConfirmation(
+        'Quedan productos sin enviar. El borrador se conservará en este dispositivo para continuar después.',
+        { title:'Salir del pedido', confirmLabel:'Guardar y salir', cancelLabel:'Seguir aquí' },
+      )) return
+    }
+    if (target === activeView) document.querySelector('.term-content')?.scrollTo(0,0)
+    else navigate(target)
+  }
 
   function navigate(view) {
     if (view === 'tv' && !isAndroidTerminal()) {
@@ -226,7 +245,7 @@ function MainApplication() {
       const result = await restaurant.switchLocation(locationId)
       if (!result?.ok) return result
     }
-    navigate('dashboard')
+    navigate(terminal ? home : 'dashboard')
     return { ok: true }
   }
 
@@ -320,13 +339,15 @@ function MainApplication() {
 
   const activePage = activeViewAllowed
     ? (pages[activeView] || pages.dashboard)
-    : (
+    : terminal && !auth.isDesignMode && !restaurant.operationalReadyLocationId && !restaurant.remoteError
+      ? <div className="card" role="status">Abriendo la sucursal…</div>
+      : (
       <div className="panel">
         <h2>Acceso restringido</h2>
         <p>Tu usuario no tiene permiso para abrir esta sección.</p>
-        <button type="button" className="btn" onClick={() => navigate('dashboard')}>
-          Ir al resumen
-        </button>
+        {home && <button type="button" className="btn" onClick={() => navigate(home)}>
+          Ir a Inicio
+        </button>}
       </div>
     )
 
@@ -334,7 +355,10 @@ function MainApplication() {
     <AppShell
       theme={resolveTheme(restaurant.themeRecord?.extra, activeScope === 'branch' && restaurant.activeLocation?.id)}
       navItems={visibleItems}
-      activeView={isAndroidTerminal() && !activeViewAllowed ? 'restricted' : activeView}
+      home={home}
+      alerts={alerts}
+      onHome={() => visitFromTerminal(home)}
+      activeView={terminal && (!activeViewAllowed || (activeView === 'order' && (restoringOrder || (!restaurant.currentTableId && !restaurant.currentOrderId)))) ? 'restricted' : activeView}
       onNavigate={navigate}
       userContext={auth.userContext}
       onLogout={async () => {
@@ -354,7 +378,7 @@ function MainApplication() {
       onEnterCentral={() => navigate('central')}
       onEnterBranch={enterBranch}
     >
-      {activeScope === 'branch' && !auth.isDesignMode && restaurant.activeLocation?.id &&
+      {!alerts && activeScope === 'branch' && !auth.isDesignMode && restaurant.activeLocation?.id &&
         !['tables', 'qr-orders'].includes(activeView) && accessibleItems.some(item => item.id === 'qr-orders') &&
         <QrStaffNotice key={restaurant.activeLocation.id} locationId={restaurant.activeLocation.id} onOpen={() => navigate('qr-orders')} />}
       <React.Fragment key={activeScope === 'branch' ? restaurant.activeLocation?.id : 'central'}>

@@ -575,7 +575,7 @@ export default function SettingsPage() {
       </div>
 
       {editingZone && (
-        <ModalFrame className="modal open">
+        <ModalFrame className="modal open" onClick={event => { if (event.type === 'keydown') setEditingZone(null) }}>
           <div className="modal-card">
             <div className="section-title"><h3>Editar salón / área</h3><button className="btn" onClick={() => setEditingZone(null)}>×</button></div>
             <div className="settings-form"><label><span>Nombre</span><input value={editingZone.name} onChange={(event) => setEditingZone({ ...editingZone, name: event.target.value })} /></label></div>
@@ -585,7 +585,7 @@ export default function SettingsPage() {
       )}
 
       {editingTable && (
-        <ModalFrame className="modal open">
+        <ModalFrame className="modal open" onClick={event => { if (event.type === 'keydown') setEditingTable(null) }}>
           <div className="modal-card">
             <div className="section-title"><h3>Editar mesa</h3><button className="btn" onClick={() => setEditingTable(null)}>×</button></div>
             <div className="settings-form">

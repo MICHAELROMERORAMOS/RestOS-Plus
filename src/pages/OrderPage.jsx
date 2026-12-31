@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/layout/TerminalHome.jsx'
 import { isAndroidTerminal, orderHome, searchKey } from '../lib/androidClient.js'
 import { TerminalIcon, useTerminalBack } from '../components/layout/Terminal.jsx'
 import { preparationStationLabel } from '../config/stations.js'
@@ -1235,6 +1236,7 @@ export default function OrderPage({ onNavigate }) {
       {terminal && <>
         <header className="term-head">
           <button className="term-square" disabled={sending} onClick={returnFromOrder} aria-label="Volver"><TerminalIcon name="back"/></button>
+          <HomeButton disabled={sending}/>
           <div><small>{orderContext.type}{activeLocation?.name ? ' · '+activeLocation.name : ''}</small><strong>{orderContext.primary}</strong></div>
           <button className="term-small" disabled={sending} onClick={openAllergySelection}><TerminalIcon name="allergy"/>Alergias{orderAllergies.length ? ' ('+orderAllergies.length+')':''}</button>
           {orderMode==='table' && <button className="term-square" disabled={sending} onClick={()=>setOptions(true)} aria-label="Opciones de mesa"><TerminalIcon name="options"/></button>}
@@ -1252,7 +1254,7 @@ export default function OrderPage({ onNavigate }) {
         </ModalFrame>}
       </>}
       {showQuickIdentitySetup && orderMode === 'quick' && currentOrder && (
-        <ModalFrame className="modal open quick-identity-setup-modal" onClick={terminal ? e=>{if(e.type==='keydown' && !quickIdentitySaving) void leaveOrder()} : undefined}>
+        <ModalFrame className="modal open quick-identity-setup-modal" onHomeRequest={go=>{if (!quickIdentitySaving) go()}} onClick={terminal ? e=>{if(e.type==='keydown' && !quickIdentitySaving) void leaveOrder()} : undefined}>
           <div className="modal-card quick-identity-setup-card">
             <div className="quick-identity-title">
               <h3>Identificación del pedido</h3>

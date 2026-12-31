@@ -314,6 +314,7 @@ export function RestaurantProvider({ children }) {
     return { ...saved, orders: [], sales: 0, settings: { ...saved.settings, currency: null } }
   })
   const structureEpoch = useRef(0)
+  const loadedBranch = useRef(null)
   const operationalRefreshTimer = useRef(null)
   const inventoryRefreshTimer = useRef(null)
   const pendingOperationalOrderIds = useRef(new Set())
@@ -656,11 +657,16 @@ export function RestaurantProvider({ children }) {
       return { ok: false, message: 'No hay sucursal activa.' }
     }
 
+    const epoch = structureEpoch.current
+    const stale = () => epoch !== structureEpoch.current || location.id !== loadedBranch.current
+    if (stale()) return { ok:false, cancelled:true }
     try {
       const sessions = await loadTableOrderSessions(restaurantId, location.id)
+      if (stale()) return { ok:false, cancelled:true }
       setTableOrderSessions(sessions)
       return { ok: true, sessions }
     } catch (error) {
+      if (stale()) return { ok:false, cancelled:true }
       const message = error?.message || 'No se pudo actualizar el estado de toma de pedidos.'
       setRemoteError(message)
       return { ok: false, message }
@@ -676,11 +682,16 @@ export function RestaurantProvider({ children }) {
       return { ok: false, message: 'No hay sucursal activa.' }
     }
 
+    const epoch = structureEpoch.current
+    const stale = () => epoch !== structureEpoch.current || location.id !== loadedBranch.current
+    if (stale()) return { ok:false, cancelled:true }
     try {
       const operational = await loadOperationalState(restaurantId, location.id)
+      if (stale()) return { ok:false, cancelled:true }
       applyOperationalOrders(operational.orders, operational.summary)
       return { ok: true, operational }
     } catch (error) {
+      if (stale()) return { ok:false, cancelled:true }
       const message = error?.message || 'No se pudieron sincronizar los pedidos.'
       setRemoteError(message)
       return { ok: false, message }
@@ -693,11 +704,16 @@ export function RestaurantProvider({ children }) {
     const location = locationOverride || activeLocation
     if (!restaurantId || !location?.id) return { ok: false, message: 'No hay sucursal activa.' }
 
+    const epoch = structureEpoch.current
+    const stale = () => epoch !== structureEpoch.current || location.id !== loadedBranch.current
+    if (stale()) return { ok:false, cancelled:true }
     try {
       const summary = await loadOperationalSummary(restaurantId, location.id)
+      if (stale()) return { ok:false, cancelled:true }
       applyOperationalSummary(summary)
       return { ok: true, summary }
     } catch (error) {
+      if (stale()) return { ok:false, cancelled:true }
       const message = error?.message || 'No se pudo actualizar el resumen operativo.'
       setRemoteError(message)
       return { ok: false, message }
@@ -724,11 +740,16 @@ export function RestaurantProvider({ children }) {
       return { ok: false, message: 'No hay sucursal activa.' }
     }
 
+    const epoch = structureEpoch.current
+    const stale = () => epoch !== structureEpoch.current || location.id !== loadedBranch.current
+    if (stale()) return { ok:false, cancelled:true }
     try {
       const operational = await loadOperationalOrdersByIds(restaurantId, location.id, ids)
+      if (stale()) return { ok:false, cancelled:true }
       applyOperationalOrderPatches(operational.orders)
       return { ok: true, orders: operational.orders }
     } catch (error) {
+      if (stale()) return { ok:false, cancelled:true }
       const message = error?.message || 'No se pudo actualizar el pedido.'
       setRemoteError(message)
       return { ok: false, message }
@@ -761,11 +782,16 @@ export function RestaurantProvider({ children }) {
       return { ok: false, message: 'No hay restaurante o sucursal activa.' }
     }
 
+    const epoch = structureEpoch.current
+    const stale = () => epoch !== structureEpoch.current || location.id !== loadedBranch.current
+    if (stale()) return { ok:false, cancelled:true }
     try {
       const availability = await loadProductInventoryAvailability(restaurantId, location.id)
+      if (stale()) return { ok:false, cancelled:true }
       setInventoryAvailability(availability)
       return { ok: true, availability }
     } catch (error) {
+      if (stale()) return { ok:false, cancelled:true }
       const message = error?.message || 'No se pudo actualizar la disponibilidad de productos.'
       setRemoteError(message)
       return { ok: false, message }
@@ -802,6 +828,9 @@ export function RestaurantProvider({ children }) {
       return { ok: false, message: 'No hay restaurante o sucursal activa.' }
     }
 
+    const epoch = structureEpoch.current
+    const stale = () => epoch !== structureEpoch.current || location.id !== loadedBranch.current
+    if (stale()) return { ok:false, cancelled:true }
     try {
       const [catalog, availability] = await Promise.all([
         loadMenuCatalog(restaurantId, location.id),
@@ -809,6 +838,7 @@ export function RestaurantProvider({ children }) {
           ? loadProductInventoryAvailability(restaurantId, location.id)
           : Promise.resolve({ enforcementEnabled: true, byProduct: {}, generatedAt: null }),
       ])
+      if (stale()) return { ok:false, cancelled:true }
       setProducts(catalog.products)
       setMenuCategories(catalog.categories)
       setMenuStations(catalog.stations)
@@ -816,6 +846,7 @@ export function RestaurantProvider({ children }) {
       setInventoryAvailability(availability)
       return { ok: true, catalog, availability }
     } catch (error) {
+      if (stale()) return { ok:false, cancelled:true }
       setRemoteError(error?.message || 'No se pudo cargar el menú.')
       return { ok: false, message: error?.message || 'No se pudo cargar el menú.' }
     }
@@ -859,6 +890,7 @@ export function RestaurantProvider({ children }) {
     if (auth.mode !== 'authenticated' || !restaurantId) return { ok: false }
 
     const epoch = ++structureEpoch.current
+    loadedBranch.current = null
     setOperationalReadyLocationId(null)
     setRemoteLoading(true)
     setRemoteError('')
@@ -925,6 +957,7 @@ export function RestaurantProvider({ children }) {
       setLocations(list => mergeCurrencyRows(list, structure.locations || []))
       setActiveLocation(previous => previous && structure.location
         ? mergeCurrencyRows([previous], [structure.location])[0] : structure.location)
+      loadedBranch.current = structure.location?.id || null
       setOperationalReadyLocationId(structure.location?.id || null)
       return { ok: true, location: structure.location, locations: structure.locations || [] }
     } catch (error) {

@@ -1,16 +1,35 @@
+import { HomeButton, TerminalNavigation } from './layout/TerminalHome.jsx'
+import { askConfirmation } from '../lib/userFeedback.js'
 import React, { useId, useLayoutEffect, useRef } from 'react'
 import './Feedback.css'
 
 // Shared shell for functional windows (forms, payment details, delivery lists).
 // Their content and business handlers remain intact. Critical confirmations use
 // FeedbackHost's top-layer dialog and are always above these windows.
-export default function ModalFrame({ children, className = '', onClick, onMouseDown, ...props }) {
+export default function ModalFrame({ children, className = '', onClick, onMouseDown, onHomeRequest, ...props }) {
   const ref = useRef(null)
   const titleId = useId()
+  const navigation = React.useContext(TerminalNavigation)
+  const homeShortcut = navigation && !className.split(' ').includes('term-menu')
+  const edited = useRef(false)
+  async function leaveDialog(home) {
+    const node = ref.current
+    if (edited.current && !await askConfirmation('Se descartarán los cambios sin guardar de esta ventana.', {
+      title:'¿Volver a Inicio?', confirmLabel:'Salir', cancelLabel:'Seguir aquí',
+    })) return
+    if (!node?.isConnected) return
+    if (onHomeRequest) return onHomeRequest(home)
+    node.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true, cancelable:true }))
+    // Respect each dialog's own busy guard, including payments and submissions.
+    requestAnimationFrame(() => {
+      if (!node.isConnected || !node.classList.contains('open')) void home()
+    })
+  }
   const opened = className.split(/\s+/).includes('open')
   useLayoutEffect(() => {
     const node = ref.current
     if (!opened || !node) return
+    edited.current = false
     const previous = document.activeElement
     const title = node.querySelector('h2,h3,h4')
     if (title && !node.hasAttribute('aria-label') && !node.hasAttribute('aria-labelledby')) {
@@ -45,8 +64,14 @@ export default function ModalFrame({ children, className = '', onClick, onMouseD
       }
     }
   }
-  return <div {...props} className={`${className} restos-modal-frame`} ref={ref}
+  return <div {...props} className={`${className} restos-modal-frame${homeShortcut ? " has-terminal-home" : ""}`} ref={ref}
     role={opened ? props.role === 'alertdialog' ? 'alertdialog' : 'dialog' : undefined}
     aria-modal={opened || undefined} aria-hidden={!opened || undefined} tabIndex={opened ? -1 : undefined}
-    onClick={onClick} onMouseDown={onMouseDown} onKeyDown={onKeyDown}>{children}</div>
+    onInputCapture={homeShortcut ? ()=>{edited.current=true} : undefined}
+    onClick={onClick} onMouseDown={onMouseDown} onKeyDown={onKeyDown}>
+    {opened && homeShortcut && <div className="term-modal-shortcut" onMouseDown={event=>event.stopPropagation()}>
+      <HomeButton showLabel beforeLeave={leaveDialog}/>
+    </div>}
+    {children}
+  </div>
 }
