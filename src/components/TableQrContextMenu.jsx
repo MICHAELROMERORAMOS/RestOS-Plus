@@ -34,8 +34,8 @@ export default function TableQrContextMenu({ table, locationId, position, onClos
       aria-label={`Opciones QR de ${table.name}`}
       style={{ top: position?.top ?? 90, left: position?.left ?? 20 }}
       onKeyDown={event => {if(event.key === 'Escape') onClose()}}>
+      <HomeButton disabled={busy} beforeLeave={go=>{onClose();go()}}/>
       <div className="table-qr-context-head">
-        <HomeButton disabled={busy} beforeLeave={go=>{onClose();go()}}/>
         <div><b>{table.name}</b><small>Acceso QR · Código único de 6 dígitos</small></div>
         <button type="button" className="table-qr-close" onClick={onClose} aria-label="Cerrar">×</button>
       </div>

@@ -1,4 +1,4 @@
-# RestOS+ Android 1.2
+# RestOS+ Android 1.3
 
 Cliente híbrido para el personal. Requiere internet y Android System WebView actualizado. El APK abre https://restosplus.com/ con navegación táctil, sin barra de navegador. El identificador de cliente solo cambia la presentación. Los permisos se verifican en el servicio de RestOS+.
 
@@ -6,7 +6,11 @@ El catálogo y la comanda se muestran juntos a partir de 760 × 480 píxeles CSS
 
 ## Inicio y menú
 
-Inicio abre Resumen si el usuario tiene permiso y, en caso contrario, el primer módulo habilitado para su trabajo. La toma de pedidos conserva los borradores locales al salir. El menú a pantalla completa agrupa módulos autorizados por función y permite cambiar de sucursal.
+La aplicación aprovecha la pantalla completa. Desliza desde el borde para ver temporalmente los controles de Android. Abre Menú para consultar la empresa y la sucursal, cambiar de sucursal o usar Código QR si tienes permiso.
+
+Toca el botón translúcido de Inicio para volver a Resumen o al primer módulo habilitado para tu trabajo. Los borradores del pedido se conservan al salir. Arrastra el botón a cualquier borde para moverlo. Con el teclado, usa las flechas mientras el botón tenga el foco. La posición y la visibilidad se guardan por usuario y empresa en el dispositivo.
+
+Para quitar el botón, arrástralo a «Ocultar» o desactiva «Inicio flotante» en Menú. Allí puedes volver a activarlo o ir a Inicio directamente. Los controles de pedidos, las confirmaciones y las restricciones para salir durante un envío se mantienen.
 
 ## Avisos del turno
 

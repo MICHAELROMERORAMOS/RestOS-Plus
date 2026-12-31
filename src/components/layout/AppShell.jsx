@@ -38,6 +38,7 @@ export default function AppShell({
   onEnterBranch,
 }) {
   const terminal = isAndroidTerminal() && workspaceMode !== 'platform'
+  const homeStorageKey = `restos:home:v1:${userContext?.membership?.restaurant_id || 'local'}:${userContext?.id || 'demo'}`
   const current = navItems.find((item) => item.id === activeView)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(loadSidebarPreference)
   const [qrCodeVisible, setQrCodeVisible] = useState(false)
@@ -67,13 +68,13 @@ export default function AppShell({
       }}
       className={`app ${terminal ? 'term-app' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
       {terminal ? <>
-        <Terminal items={navItems} active={activeView} go={onNavigate} branch={activeLocation}
+        <Terminal key={homeStorageKey} homeStorageKey={homeStorageKey} items={navItems} active={activeView} go={onNavigate} branch={activeLocation}
           locations={locations} switchBranch={onLocationChange} company={companyName}
           onLogout={onLogout} home={home} alerts={alerts}
           onHome={()=>{setQrCodeVisible(false); return onHome()}}
           qr={canViewQrCode ? () => setQrCodeVisible(true) : null}>
           {children}
-          {qrCodeVisible && activeLocation?.id && <QrRotatingCodeQuickAccess locationId={activeLocation.id} locationName={activeLocation.name} onClose={() => setQrCodeVisible(false)} />}
+          {canViewQrCode && qrCodeVisible && activeLocation?.id && <QrRotatingCodeQuickAccess key={activeLocation.id} locationId={activeLocation.id} locationName={activeLocation.name} onClose={() => setQrCodeVisible(false)} />}
         </Terminal>
       </> : <>
       <Sidebar

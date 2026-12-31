@@ -51,8 +51,8 @@ export default function QrRotatingCodeQuickAccess({ locationId, locationName, on
   const time = String(Math.floor(remaining / 60)).padStart(2, '0') + ':' + String(remaining % 60).padStart(2, '0')
   return <div className="qr-code-quick-overlay" role="presentation" onClick={onClose}>
     <section className="qr-code-quick-panel" role="dialog" aria-modal="true" aria-labelledby="qr-code-quick-title" onClick={event => event.stopPropagation()}>
+      <HomeButton beforeLeave={go=>{onClose();go()}}/>
       <div className="qr-code-quick-top">
-        <HomeButton beforeLeave={go=>{onClose();go()}}/>
         <span>RestOS<span>+</span></span>
         <button type="button" aria-label="Cerrar código" onClick={onClose}>×</button>
       </div>

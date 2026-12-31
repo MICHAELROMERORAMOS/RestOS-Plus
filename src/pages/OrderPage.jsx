@@ -1234,9 +1234,9 @@ export default function OrderPage({ onNavigate }) {
   return (
     <section className={terminal ? 'view active term-order' : 'view active order-view'} data-review={review}>
       {terminal && <>
+        <HomeButton disabled={sending}/>
         <header className="term-head">
           <button className="term-square" disabled={sending} onClick={returnFromOrder} aria-label="Volver"><TerminalIcon name="back"/></button>
-          <HomeButton disabled={sending}/>
           <div><small>{orderContext.type}{activeLocation?.name ? ' · '+activeLocation.name : ''}</small><strong>{orderContext.primary}</strong></div>
           <button className="term-small" disabled={sending} onClick={openAllergySelection}><TerminalIcon name="allergy"/>Alergias{orderAllergies.length ? ' ('+orderAllergies.length+')':''}</button>
           {orderMode==='table' && <button className="term-square" disabled={sending} onClick={()=>setOptions(true)} aria-label="Opciones de mesa"><TerminalIcon name="options"/></button>}

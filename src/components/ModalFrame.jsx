@@ -64,14 +64,12 @@ export default function ModalFrame({ children, className = '', onClick, onMouseD
       }
     }
   }
-  return <div {...props} className={`${className} restos-modal-frame${homeShortcut ? " has-terminal-home" : ""}`} ref={ref}
+  return <div {...props} className={`${className} restos-modal-frame`} ref={ref}
     role={opened ? props.role === 'alertdialog' ? 'alertdialog' : 'dialog' : undefined}
     aria-modal={opened || undefined} aria-hidden={!opened || undefined} tabIndex={opened ? -1 : undefined}
     onInputCapture={homeShortcut ? ()=>{edited.current=true} : undefined}
     onClick={onClick} onMouseDown={onMouseDown} onKeyDown={onKeyDown}>
-    {opened && homeShortcut && <div className="term-modal-shortcut" onMouseDown={event=>event.stopPropagation()}>
-      <HomeButton showLabel beforeLeave={leaveDialog}/>
-    </div>}
+    {opened && homeShortcut && <HomeButton beforeLeave={leaveDialog}/>}
     {children}
   </div>
 }

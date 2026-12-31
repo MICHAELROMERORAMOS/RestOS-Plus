@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -39,7 +40,8 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(GREEN);
-        if (Build.VERSION.SDK_INT >= 35) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((view, insets) -> {
                 Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
                     | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -53,7 +55,7 @@ public final class MainActivity extends Activity {
         web.setBackgroundColor(GREEN);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString() + " RestOSPlusAndroid/1.2");
+        settings.setUserAgentString(settings.getUserAgentString() + " RestOSPlusAndroid/1.3");
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
@@ -86,6 +88,7 @@ public final class MainActivity extends Activity {
         cover.addView(retry);
         root.addView(cover, -1, -1);
         setContentView(root);
+        enterFullScreen();
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -142,6 +145,28 @@ public final class MainActivity extends Activity {
         message.setText("No se pudo abrir RestOS+. Revisa la conexión e inténtalo de nuevo.");
         retry.setVisibility(View.VISIBLE);
         cover.setVisibility(View.VISIBLE);
+    }
+
+    // Let an edge swipe reveal Android controls. Never reserve or intercept the
+    // system gesture area for the draggable in-app shortcut.
+    @SuppressWarnings("deprecation")
+    private void enterFullScreen() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) enterFullScreen();
     }
 
     @Override public void onBackPressed() {

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { feedbackSnapshot, resolveFeedback, showMessage } from '../../lib/userFeedback.js'
 import { terminalGroups } from '../../lib/androidClient.js'
-import { HomeButton, TerminalNavigation } from './TerminalHome.jsx'
+import { HomeButton, HomeIcon, TerminalNavigation, useHomePreference } from './TerminalHome.jsx'
 import ModalFrame from '../ModalFrame.jsx'
 
 const icons = {
@@ -86,9 +86,11 @@ export function useTerminalBack(enabled, handler) {
 const labels = { tables:'Mesas', 'quick-service':'Rápido', deliveries:'Domicilios' }
 
 export default function Terminal({ items, active, go, branch, locations, switchBranch, company, onLogout,
-  home, onHome, qr, alerts, children }) {
+  home, onHome, homeStorageKey, qr, alerts, children }) {
   const [more,setMore] = useState(false)
   const [switching,setSwitching] = useState(false)
+  const [dock, save] = useHomePreference(homeStorageKey)
+  const [layers, setLayers] = useState([])
   const groups = terminalGroups(items)
   const order = active === 'order'
   useTerminalBack(!order, () => {
@@ -113,26 +115,36 @@ export default function Terminal({ items, active, go, branch, locations, switchB
     setMore(false)
     return onHome()
   }
-  return <TerminalNavigation.Provider value={home ? goHome : null}>
+  return <TerminalNavigation.Provider value={home ? {goHome, dock, save, setLayers, top:layers.at(-1)} : null}>
     <main className={order ? 'terminal terminal-taking' : 'terminal'}>
-    {!order && <header className="term-head" inert={more || undefined}>
-      <HomeButton showLabel/>
-      <div><small>{company}</small><strong>{branch?.name || 'RestOS+'}</strong></div>
-      {qr && branch?.id && <button className="term-small" onClick={qr}>Código QR</button>}
-    </header>}
+    {!order && !more && <HomeButton />}
     <div key={active} className="term-content" inert={more || undefined}>{children}</div>
     {!order && <nav className="term-tabs" aria-label="Servicio" inert={more || undefined}>
       {items.filter(item=>labels[item.id]).map(item=><button key={item.id} aria-current={active===item.id?'page':undefined} onClick={()=>visit(item.id)}><TerminalIcon name={item.id}/>{labels[item.id]}</button>)}
       <button onClick={()=>setMore(true)}><TerminalIcon name="more"/>Menú</button>
     </nav>}
     {more && <ModalFrame className="modal open term-menu" aria-label="Menú" onClick={()=>!switching && setMore(false)}>
+      <HomeButton overlay disabled={switching}/>
       <div className="modal-card term-menu-body" onClick={event=>event.stopPropagation()}>
-        <header className="term-head">
-          <HomeButton disabled={switching} showLabel/>
-          <div><small>{branch?.name || company}</small><strong>Menú</strong></div>
-          <button type="button" className="term-square" aria-label="Cerrar menú" disabled={switching}
-            onClick={()=>setMore(false)}><TerminalIcon name="close"/></button>
-        </header>
+        <div className="term-menu-top">
+          <header className="term-head">
+            <div><small>{[company,branch?.name].filter(Boolean).join(' · ')}</small><strong>Menú</strong></div>
+            {home && dock.hidden && <button type="button" className="term-small" disabled={switching} onClick={goHome}>Ir a Inicio</button>}
+            <button type="button" className="term-square" aria-label="Cerrar menú" disabled={switching}
+              onClick={()=>setMore(false)}><TerminalIcon name="close"/></button>
+          </header>
+          {qr && branch?.id && <button className="term-qr-access" aria-label="Código QR" type="button"
+            disabled={switching} onClick={()=>{setMore(false); qr()}}>
+            <span className="term-qr-mark"><TerminalIcon name="qr-orders"/></span>
+            <span><b>Código QR</b><small>Ver el código de la sucursal</small></span>
+            <svg aria-hidden="true" width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+          </button>}
+          {home && <button className="term-float-setting" type="button" role="switch" aria-label="Inicio flotante"
+            aria-checked={!dock.hidden} disabled={switching} onClick={()=>save({...dock,hidden:!dock.hidden})}>
+            <HomeIcon/>Inicio flotante<span aria-hidden="true"/>
+          </button>}
+        </div>
         <div className="term-menu-scroll">
           <div className="term-menu-inner">
             {locations.length>1 && <label className="term-location">Sucursal
