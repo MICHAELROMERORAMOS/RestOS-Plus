@@ -72,7 +72,10 @@ function AuthFrame({ children }) {
     <div className={`auth-shell ${platformPortal ? 'developer-auth-shell' : ''}`}>
       <div className="auth-wrap">
         <div className="auth-brand">
-          <div className="mark">{platformPortal ? 'RestOS+ · ADMIN' : 'RestOS+'}</div>
+          <div className="auth-brand-identity">
+            <img className="auth-brand-logo" src="/branding/restosplus-logo.png" alt="RestOS+" />
+            {platformPortal && <span>Portal de administración</span>}
+          </div>
           <div>
             <h2>{platformPortal ? 'Portal privado de administración.' : 'Todo el restaurante, en un solo sistema.'}</h2>
             <p>
@@ -99,7 +102,10 @@ function AuthFrame({ children }) {
             )}
           </div>
         </div>
-        <div className="auth-panel">{children}</div>
+        <div className="auth-panel">
+          <div className="auth-mobile-brand"><img src="/branding/restosplus-logo.png" alt="RestOS+" /></div>
+          {children}
+        </div>
       </div>
     </div>
   )
@@ -125,7 +131,7 @@ export default function AuthGateway({ children }) {
   if (auth.isAuthenticated) return children
 
   if (auth.mode === 'loading') {
-    return <div className="app-loader"><div><strong>RestOS+</strong><span>Cargando sesión…</span></div></div>
+    return <div className="app-loader"><div><img className="app-loader-logo" src="/branding/restosplus-logo.png" alt="RestOS+" /><span>Cargando sesión…</span></div></div>
   }
 
   if (platformPortal && (auth.mode === 'pending' || auth.mode === 'onboarding')) {

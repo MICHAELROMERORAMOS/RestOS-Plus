@@ -27,7 +27,7 @@ class RootErrorBoundary extends React.Component {
       return (
         <main className="feedback-crash">
           <section>
-            <div className="feedback-crash-brand">RestOS+</div>
+            <img className="feedback-crash-logo" src="/branding/restosplus-logo.png" alt="RestOS+" />
             <h1>No pudimos abrir la aplicación</h1>
             <p>Vuelve a cargar la página. Si el problema continúa, contacta con el administrador.</p>
             <button type="button" className="feedback-btn primary" onClick={() => window.location.reload()}>Volver a cargar</button>
@@ -44,7 +44,7 @@ window.__restosStarted = true
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <RootErrorBoundary>
-      <React.Suspense fallback={<div id="boot-status"><div className="boot-card"><strong>RestOS+</strong><p>Cargando…</p></div></div>}>
+      <React.Suspense fallback={<div id="boot-status"><div className="boot-card"><img className="boot-logo" src="/branding/restosplus-logo.png" alt="RestOS+" /><p>Cargando…</p></div></div>}>
         <App />
       </React.Suspense>
       <FeedbackHost />

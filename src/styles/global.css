@@ -7749,3 +7749,14 @@ html[data-restos-surface="platform-admin"] .developer-console-header{
   .shift-history-entry>.shift-history-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .shift-history-row>button{grid-column:1/-1}
 }
+.auth-brand-identity{display:grid;justify-items:start;gap:8px}
+.auth-brand-identity span{font-size:12px;font-weight:750;color:#c5d6cd;letter-spacing:.04em}
+.auth-brand-logo{display:block;width:min(220px,100%);height:auto;border-radius:16px}
+.auth-mobile-brand{display:none}
+.app-loader-logo{display:block;width:min(180px,65vw);height:auto;margin:0 auto 12px;border-radius:14px}
+.feedback-crash-logo{display:block;width:160px;height:auto;margin-bottom:14px;border-radius:12px}
+@media(max-width:800px){
+  .auth-panel{flex-direction:column;align-items:stretch}
+  .auth-mobile-brand{display:block;align-self:center;width:160px;margin:0 auto 16px}
+  .auth-mobile-brand img{display:block;width:100%;height:auto}
+}

@@ -36,7 +36,7 @@ public final class ShiftService extends Service {
                 .setPriority(live ? Notification.PRIORITY_LOW : Notification.PRIORITY_HIGH);
             if (!live) builder.setDefaults(Notification.DEFAULT_ALL);
         }
-        return builder.setSmallIcon(R.drawable.ic_restos_alert)
+        return builder.setSmallIcon(R.drawable.restosplus_notification)
             .setColor(0xff19563e).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setCategory(live ? Notification.CATEGORY_SERVICE : Notification.CATEGORY_EVENT);
     }

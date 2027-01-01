@@ -404,7 +404,7 @@ function AuthenticatedApplication() {
   if (isLegacyPlatformPath()) {
     return (
       <div className="app-loader">
-        <div><strong>RestOS+</strong><span>Abriendo aplicación de clientes…</span></div>
+        <div><img className="app-loader-logo" src="/branding/restosplus-logo.png" alt="RestOS+" /><span>Abriendo aplicación de clientes…</span></div>
       </div>
     )
   }

@@ -3,6 +3,7 @@
   id="https://www.restosplus.com/tv" version="1.0.0" viewmodes="maximized">
   <tizen:application id="RstOsTV1.RestOSTV" package="RstOsTV1" required_version="6.0"/>
   <content src="index.html"/>
+  <icon src="restosplus_icon.png"/>
   <name>RestOS+ TV</name>
   <description>RestOS+ - Estado de pedidos para Samsung TV</description>
   <tizen:profile name="tv-samsung"/>

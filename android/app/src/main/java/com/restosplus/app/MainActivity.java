@@ -21,6 +21,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -69,6 +70,11 @@ public final class MainActivity extends Activity {
         cover.setGravity(Gravity.CENTER);
         cover.setBackgroundColor(GREEN);
         cover.setClickable(true);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.restosplus_icon);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int logoSize = Math.round(112 * getResources().getDisplayMetrics().density);
+        cover.addView(logo, new LinearLayout.LayoutParams(logoSize, logoSize));
         TextView heading = label("RestOS+", 36);
         heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         cover.addView(heading);

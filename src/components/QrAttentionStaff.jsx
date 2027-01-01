@@ -145,7 +145,7 @@ export default function QrAttentionStaff({ locationId }) {
     {display && <div className="qr-attention-display" ref={screen} role="dialog" aria-modal="true" aria-label="Código de atención de la sucursal">
       <HomeButton beforeLeave={async go=>{await closeDisplay();go()}}/>
       <div className="qr-attention-display-content">
-        <div className="qr-attention-display-brand">RestOS<span>+</span></div>
+        <div className="qr-attention-display-brand"><img src="/branding/restosplus-logo.png" alt="RestOS+" /></div>
         <div className="qr-attention-display-label">CÓDIGO DE ACCESO A LA MESA</div>
         <div className="qr-attention-display-code">{display.enabled && remaining ? display.code : '— — —'}</div>
         <p>{display.enabled ? 'Escanea el QR de tu mesa e introduce estos seis números para solicitar atención o realizar pedidos.' : 'El servicio QR está desactivado.'}</p>

@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#102f24" />
     <meta name="description" content="RestOS+ · Restaurant operating system" />
+    <link rel="icon" type="image/png" href="/branding/restosplus-symbol.png" />
+    <link rel="apple-touch-icon" href="/branding/restosplus-symbol.png" />
     <link rel="canonical" href="https://restosplus.com/" />
     <title>RestOS+ · Restaurant System</title>
     <script>
@@ -34,6 +36,7 @@
       #boot-status{min-height:100vh;display:grid;place-items:center;background:#102f24;color:#fff;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;padding:24px;text-align:center}
       #boot-status .boot-card{max-width:680px}
       #boot-status strong{display:block;font-size:34px;margin-bottom:10px}
+      #boot-status .boot-logo{display:block;width:min(220px,70vw);height:auto;margin:0 auto 16px;border-radius:16px}
       #boot-status p{color:#bdd0c8;line-height:1.5}
       #boot-status button{border:0;border-radius:12px;padding:12px 20px;min-height:44px;background:white;color:#174c36;font:inherit;font-weight:750;cursor:pointer}
     </style>
@@ -61,7 +64,7 @@
     <div id="root">
       <div id="boot-status">
         <div class="boot-card">
-          <strong>RestOS+</strong>
+          <img class="boot-logo" src="/branding/restosplus-logo.png" alt="RestOS+" />
           <p>Iniciando aplicación…</p>
         </div>
       </div>
